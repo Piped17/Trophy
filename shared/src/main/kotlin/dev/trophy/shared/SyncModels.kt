@@ -18,6 +18,26 @@ data class SyncBatch(
 ) {
     val rowCount: Int
         get() = exercises.size + templates.size + templateExercises.size + sessions.size + sets.size
+
+    /**
+     * Splits into batches of at most [maxRows] rows, keeping parents (exercises, templates,
+     * sessions) ahead of the rows that point to them. Always returns at least one batch.
+     */
+    fun chunked(maxRows: Int): List<SyncBatch> {
+        require(maxRows > 0) { "maxRows must be positive" }
+        if (rowCount <= maxRows) return listOf(this)
+        val rows: List<Any> = exercises + templates + sessions + templateExercises + sets
+        return rows.chunked(maxRows).map { chunk ->
+            SyncBatch(
+                nickname = nickname,
+                exercises = chunk.filterIsInstance<ExerciseDto>(),
+                templates = chunk.filterIsInstance<TemplateDto>(),
+                templateExercises = chunk.filterIsInstance<TemplateExerciseDto>(),
+                sessions = chunk.filterIsInstance<SessionDto>(),
+                sets = chunk.filterIsInstance<SetDto>(),
+            )
+        }
+    }
 }
 
 @Serializable

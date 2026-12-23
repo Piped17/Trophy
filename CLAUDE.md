@@ -15,7 +15,10 @@ Kotlin models/PR math (`shared/`). One Gradle build; JDK 17+ toolchain.
 ## Conventions
 - Weights are stored in kg; timestamps are epoch millis.
 - Every synced row has a UUID `id`, `updatedAt` and a soft-delete `deleted` flag. Never hard-delete synced rows.
-- Sync is push-only: the phone is the source of truth; the server upserts by id per user.
+- Sync is push-only: the phone is the source of truth; the server upserts by id per user and ignores older rows.
+- Pending changes are found by `changeSeq`, which SQLite triggers set (`app/.../data/db/SyncTracking.kt`).
+  Never set it in code. A new synced table needs its triggers listed there. Every Room builder must call `withSyncTracking()`.
+- All sync, sign-in and server-change operations go through `SyncRepository`, which holds one lock.
 - Wire DTOs and record (PR/e1RM) math live in `shared/` only. Don't duplicate them.
 - Server schema changes go in a new Flyway migration in `server/src/main/resources/db/migration`.
 - Room schema changes bump the DB version and add a migration; schemas are exported to `app/schemas`.

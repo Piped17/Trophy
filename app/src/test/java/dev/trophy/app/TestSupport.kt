@@ -6,6 +6,7 @@ import dev.trophy.app.data.Clock
 import dev.trophy.app.data.IdGenerator
 import dev.trophy.app.data.db.ExerciseEntity
 import dev.trophy.app.data.db.TrophyDatabase
+import dev.trophy.app.data.db.TrophyDatabase.Companion.withSyncTracking
 
 /** A clock the test moves forward by hand; each read advances it by 1 ms so writes are ordered. */
 class FakeClock(var time: Long = 1_000_000L) : Clock {
@@ -20,6 +21,7 @@ class SequentialIds : IdGenerator {
 fun inMemoryDatabase(): TrophyDatabase =
     Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), TrophyDatabase::class.java)
         .allowMainThreadQueries()
+        .withSyncTracking()
         .build()
 
 suspend fun TrophyDatabase.addExercise(id: String, name: String = id) {

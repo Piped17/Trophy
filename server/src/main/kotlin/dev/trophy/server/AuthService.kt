@@ -12,6 +12,8 @@ import io.ktor.http.HttpStatusCode
 import org.jetbrains.exposed.exceptions.ExposedSQLException
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.mindrot.jbcrypt.BCrypt
 import java.time.Duration
 import java.util.Date
@@ -44,7 +46,7 @@ class AuthService(private val db: TrophyDatabase, private val tokens: JwtTokens)
         val email = normalizeEmail(request.email)
         val nickname = request.nickname.trim().take(MAX_NICKNAME).ifEmpty { "Lifter" }
         validatePassword(request.password)
-        val hash = BCrypt.hashpw(request.password, BCrypt.gensalt(BCRYPT_COST))
+        val hash = withContext(Dispatchers.Default) { BCrypt.hashpw(request.password, BCrypt.gensalt(BCRYPT_COST)) }
         val userId = try {
             db.query {
                 if (Users.selectAll().where { Users.email eq email }.any()) throw emailTaken()
@@ -67,7 +69,7 @@ class AuthService(private val db: TrophyDatabase, private val tokens: JwtTokens)
         val user = db.query { Users.selectAll().where { Users.email eq email }.singleOrNull() }
         // Check a dummy hash for unknown emails so response time doesn't reveal which emails exist.
         val hash = user?.get(Users.passwordHash) ?: DUMMY_HASH
-        val matches = BCrypt.checkpw(request.password, hash)
+        val matches = withContext(Dispatchers.Default) { BCrypt.checkpw(request.password, hash) }
         if (user == null || !matches) throw ApiError(HttpStatusCode.Unauthorized, "Wrong email or password")
         return AuthResponse(tokens.issue(user[Users.id]), user[Users.nickname])
     }

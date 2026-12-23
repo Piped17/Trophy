@@ -142,6 +142,21 @@ class WorkoutRepositoryTest {
     }
 
     @Test
+    fun `adding an exercise that is already in the workout adds a set to it`() = runTest {
+        db.addExercise("bench")
+        db.addExercise("row")
+        val sessionId = workouts.startWorkout(null)
+        workouts.addExercise(sessionId, "bench")
+        workouts.addExercise(sessionId, "row")
+
+        workouts.addExercise(sessionId, "bench")
+
+        val bench = db.setDao().getForSession(sessionId).filter { it.exerciseId == "bench" }
+        assertEquals(listOf(0, 1), bench.map { it.setIndex })
+        assertEquals(setOf(0), bench.map { it.exerciseOrder }.toSet())
+    }
+
+    @Test
     fun `progress has one point per finished session in time order`() = runTest {
         db.addExercise("bench")
         logWorkout("bench", 100.0 to 5, 90.0 to 10)

@@ -9,22 +9,30 @@ import dev.trophy.server.db.Users
 import dev.trophy.server.db.WorkoutSets
 import dev.trophy.shared.SyncBatch
 import io.ktor.http.HttpStatusCode
+import dev.trophy.server.db.SyncedTable
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.batchUpsert
+import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.update
 
 /**
  * Applies a batch pushed by the phone. Rows are upserted by (user, id), so the caller can only
- * ever write its own rows, and replaying a batch leaves the same state.
+ * ever write its own rows. Rows older than the stored copy are ignored, and replaying a batch
+ * leaves the same state.
  */
 class SyncService(private val db: TrophyDatabase) {
 
     suspend fun apply(userId: Long, batch: SyncBatch): Int {
         validate(batch)
         db.query {
+            // Lock the user row so two pushes from the same account apply one after the other.
+            Users.selectAll().where { Users.id eq userId }.forUpdate().single()
             batch.nickname?.trim()?.take(60)?.takeIf { it.isNotEmpty() }?.let { nickname ->
                 Users.update({ Users.id eq userId }) { it[Users.nickname] = nickname }
             }
-            Exercises.batchUpsert(batch.exercises, shouldReturnGeneratedValues = false) { e ->
+            Exercises.batchUpsert(newerOnly(Exercises, userId, batch.exercises, { it.id }, { it.updatedAt }), shouldReturnGeneratedValues = false) { e ->
                 this[Exercises.userId] = userId
                 this[Exercises.id] = e.id
                 this[Exercises.name] = e.name
@@ -35,7 +43,7 @@ class SyncService(private val db: TrophyDatabase) {
                 this[Exercises.updatedAt] = e.updatedAt
                 this[Exercises.deleted] = e.deleted
             }
-            Templates.batchUpsert(batch.templates, shouldReturnGeneratedValues = false) { t ->
+            Templates.batchUpsert(newerOnly(Templates, userId, batch.templates, { it.id }, { it.updatedAt }), shouldReturnGeneratedValues = false) { t ->
                 this[Templates.userId] = userId
                 this[Templates.id] = t.id
                 this[Templates.name] = t.name
@@ -43,7 +51,7 @@ class SyncService(private val db: TrophyDatabase) {
                 this[Templates.updatedAt] = t.updatedAt
                 this[Templates.deleted] = t.deleted
             }
-            TemplateExercises.batchUpsert(batch.templateExercises, shouldReturnGeneratedValues = false) { t ->
+            TemplateExercises.batchUpsert(newerOnly(TemplateExercises, userId, batch.templateExercises, { it.id }, { it.updatedAt }), shouldReturnGeneratedValues = false) { t ->
                 this[TemplateExercises.userId] = userId
                 this[TemplateExercises.id] = t.id
                 this[TemplateExercises.templateId] = t.templateId
@@ -54,7 +62,7 @@ class SyncService(private val db: TrophyDatabase) {
                 this[TemplateExercises.updatedAt] = t.updatedAt
                 this[TemplateExercises.deleted] = t.deleted
             }
-            Sessions.batchUpsert(batch.sessions, shouldReturnGeneratedValues = false) { s ->
+            Sessions.batchUpsert(newerOnly(Sessions, userId, batch.sessions, { it.id }, { it.updatedAt }), shouldReturnGeneratedValues = false) { s ->
                 this[Sessions.userId] = userId
                 this[Sessions.id] = s.id
                 this[Sessions.templateId] = s.templateId
@@ -65,7 +73,7 @@ class SyncService(private val db: TrophyDatabase) {
                 this[Sessions.updatedAt] = s.updatedAt
                 this[Sessions.deleted] = s.deleted
             }
-            WorkoutSets.batchUpsert(batch.sets, shouldReturnGeneratedValues = false) { s ->
+            WorkoutSets.batchUpsert(newerOnly(WorkoutSets, userId, batch.sets, { it.id }, { it.updatedAt }), shouldReturnGeneratedValues = false) { s ->
                 this[WorkoutSets.userId] = userId
                 this[WorkoutSets.id] = s.id
                 this[WorkoutSets.sessionId] = s.sessionId
@@ -79,6 +87,17 @@ class SyncService(private val db: TrophyDatabase) {
             }
         }
         return batch.rowCount
+    }
+
+    /** Drops incoming rows older than the stored copy, so a delayed retry can't undo a newer edit. */
+    private fun <T> newerOnly(table: SyncedTable, userId: Long, rows: List<T>, id: (T) -> String, updatedAt: (T) -> Long): List<T> {
+        if (rows.isEmpty()) return rows
+        val stored = rows.map(id).distinct().chunked(LOOKUP_CHUNK).flatMap { ids ->
+            table.select(table.id, table.updatedAt)
+                .where { (table.userId eq userId) and (table.id inList ids) }
+                .map { it[table.id] to it[table.updatedAt] }
+        }.toMap()
+        return rows.filter { row -> stored[id(row)]?.let { updatedAt(row) >= it } ?: true }
     }
 
     private fun validate(batch: SyncBatch) {
@@ -99,5 +118,6 @@ class SyncService(private val db: TrophyDatabase) {
 
     private companion object {
         const val MAX_ROWS = 50_000
+        const val LOOKUP_CHUNK = 1_000
     }
 }

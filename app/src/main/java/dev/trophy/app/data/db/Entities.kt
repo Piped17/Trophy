@@ -27,6 +27,8 @@ data class ExerciseEntity(
     val archived: Boolean = false,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Set by database triggers on every write; see SyncTracking. Never set it in code. */
+    val changeSeq: Long = 0,
 )
 
 /** A workout in the schedule. [scheduledDays] is a bitmask, bit 0 = Monday. */
@@ -37,6 +39,8 @@ data class TemplateEntity(
     val scheduledDays: Int = 0,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Set by database triggers on every write; see SyncTracking. Never set it in code. */
+    val changeSeq: Long = 0,
 )
 
 @Entity(tableName = "template_exercises", indices = [Index("templateId"), Index("exerciseId")])
@@ -49,6 +53,8 @@ data class TemplateExerciseEntity(
     val targetReps: Int,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Set by database triggers on every write; see SyncTracking. Never set it in code. */
+    val changeSeq: Long = 0,
 )
 
 /** A performed workout. [finishedAt] is null while it is in progress. */
@@ -62,6 +68,8 @@ data class SessionEntity(
     val notes: String = "",
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Set by database triggers on every write; see SyncTracking. Never set it in code. */
+    val changeSeq: Long = 0,
 )
 
 /**
@@ -79,4 +87,6 @@ data class SetEntity(
     val reps: Int = 0,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Set by database triggers on every write; see SyncTracking. Never set it in code. */
+    val changeSeq: Long = 0,
 )

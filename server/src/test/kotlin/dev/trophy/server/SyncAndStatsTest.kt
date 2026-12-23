@@ -63,6 +63,18 @@ class SyncAndStatsTest {
     }
 
     @Test
+    fun `an older copy of a row never overwrites a newer one`() = trophyTest { client ->
+        val token = client.registerUser()
+        val original = benchSession("s1", now - DAY, 100.0 to 5)
+        val edited = original.copy(sets = original.sets.map { it.copy(reps = 8, updatedAt = it.updatedAt + 1_000) })
+        client.postJson("/api/sync", edited, token)
+        client.postJson("/api/sync", original, token) // a delayed retry of the earlier push
+
+        val sets = client.get("/api/sessions") { bearerAuth(token) }.body<List<SessionView>>().single().exercises.single().sets
+        assertEquals(listOf(SetView(100.0, 8)), sets)
+    }
+
+    @Test
     fun `later pushes update and soft-delete rows`() = trophyTest { client ->
         val token = client.registerUser()
         client.postJson("/api/sync", benchSession("s1", now - DAY, 100.0 to 5), token)

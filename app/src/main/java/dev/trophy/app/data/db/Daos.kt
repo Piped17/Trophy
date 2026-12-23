@@ -8,7 +8,7 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /*
- * "Changed" queries select rows with since < updatedAt <= until; see SyncRepository.
+ * "Changed" queries select rows with since < changeSeq <= until; see SyncTracking.
  * A "performed" set is one with reps > 0 in a finished, non-deleted session.
  */
 
@@ -44,7 +44,7 @@ interface ExerciseDao {
     @Upsert
     suspend fun upsert(exercise: ExerciseEntity)
 
-    @Query("SELECT * FROM exercises WHERE updatedAt > :since AND updatedAt <= :until")
+    @Query("SELECT * FROM exercises WHERE changeSeq > :since AND changeSeq <= :until")
     suspend fun changed(since: Long, until: Long): List<ExerciseEntity>
 }
 
@@ -79,10 +79,10 @@ interface TemplateDao {
     @Upsert
     suspend fun upsertItems(items: List<TemplateExerciseEntity>)
 
-    @Query("SELECT * FROM templates WHERE updatedAt > :since AND updatedAt <= :until")
+    @Query("SELECT * FROM templates WHERE changeSeq > :since AND changeSeq <= :until")
     suspend fun changed(since: Long, until: Long): List<TemplateEntity>
 
-    @Query("SELECT * FROM template_exercises WHERE updatedAt > :since AND updatedAt <= :until")
+    @Query("SELECT * FROM template_exercises WHERE changeSeq > :since AND changeSeq <= :until")
     suspend fun changedItems(since: Long, until: Long): List<TemplateExerciseEntity>
 }
 
@@ -114,7 +114,7 @@ interface SessionDao {
     )
     fun observeHistory(limit: Int): Flow<List<SessionSummary>>
 
-    @Query("SELECT * FROM sessions WHERE updatedAt > :since AND updatedAt <= :until")
+    @Query("SELECT * FROM sessions WHERE changeSeq > :since AND changeSeq <= :until")
     suspend fun changed(since: Long, until: Long): List<SessionEntity>
 }
 
@@ -169,6 +169,6 @@ interface SetDao {
     )
     fun observeHistory(exerciseId: String): Flow<List<HistorySet>>
 
-    @Query("SELECT * FROM sets WHERE updatedAt > :since AND updatedAt <= :until")
+    @Query("SELECT * FROM sets WHERE changeSeq > :since AND changeSeq <= :until")
     suspend fun changed(since: Long, until: Long): List<SetEntity>
 }

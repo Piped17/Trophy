@@ -81,7 +81,7 @@ class SettingsViewModel(
 
     fun saveServerUrl(url: String) = perform {
         validateServerUrl(url) ?: run {
-            settingsStore.setServerUrl(url.trim().trimEnd('/'))
+            sync.changeServer(url.trim().trimEnd('/'))
             "Server saved. Sign in to sync."
         }
     }

@@ -53,6 +53,8 @@ import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -86,8 +88,11 @@ class TemplateEditorViewModel(
         onDeleted()
     }
 
+    /** Writes run one at a time in the order issued, so fast typing can't store an older value last. */
+    private val writes = Mutex()
+
     private fun launch(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
+        viewModelScope.launch { writes.withLock { block() } }
     }
 }
 

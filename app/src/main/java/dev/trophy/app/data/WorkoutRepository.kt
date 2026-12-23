@@ -71,8 +71,14 @@ class WorkoutRepository(
         sessionId
     }
 
+    /** Adds an exercise to the end of the workout; if it is already there, adds a set to it instead. */
     suspend fun addExercise(sessionId: String, exerciseId: String) = db.withTransaction {
-        val nextOrder = (sets.getForSession(sessionId).maxOfOrNull { it.exerciseOrder } ?: -1) + 1
+        val existing = sets.getForSession(sessionId)
+        if (existing.any { it.exerciseId == exerciseId }) {
+            addSet(sessionId, exerciseId)
+            return@withTransaction
+        }
+        val nextOrder = (existing.maxOfOrNull { it.exerciseOrder } ?: -1) + 1
         sets.upsert(
             SetEntity(
                 id = ids.newId(),

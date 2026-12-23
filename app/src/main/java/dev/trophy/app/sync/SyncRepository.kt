@@ -19,6 +19,9 @@ import dev.trophy.shared.TemplateExerciseDto
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.serialization.SerializationException
 import java.io.IOException
+import androidx.room.withTransaction
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface SyncOutcome {
     data class Synced(val rows: Int) : SyncOutcome
@@ -35,7 +38,8 @@ sealed interface AuthOutcome {
 
 /**
  * Push-only sync: the phone is the source of truth. Each run sends every row changed since
- * the last successful push. The server upserts by id, so resending a batch is harmless.
+ * the last successful push (tracked by change number, see SyncTracking). The server upserts by
+ * id and ignores rows older than what it has, so resending a batch is harmless.
  */
 class SyncRepository(
     private val db: TrophyDatabase,
@@ -44,6 +48,9 @@ class SyncRepository(
     private val api: TrophyApi,
     private val clock: Clock,
 ) {
+    /** One sync, sign-in or server change at a time, so progress is never overwritten by a stale run. */
+    private val lock = Mutex()
+
     suspend fun register(email: String, password: String): AuthOutcome = authenticate(email) {
         val nickname = profile.get()?.nickname ?: "Lifter"
         api.register(settings.current().serverUrl, RegisterRequest(email, password, nickname))
@@ -53,24 +60,26 @@ class SyncRepository(
         api.login(settings.current().serverUrl, LoginRequest(email, password))
     }
 
-    suspend fun signOut() {
-        settings.signOut()
+    suspend fun signOut() = lock.withLock { signOutLocked() }
+
+    suspend fun changeServer(url: String) = lock.withLock {
+        settings.setServerUrl(url)
         profile.setEmail(null)
     }
 
-    suspend fun sync(): SyncOutcome {
+    suspend fun sync(): SyncOutcome = lock.withLock {
         val current = settings.current()
-        val token = current.token ?: return SyncOutcome.NotSignedIn
-        // Rows written from now on get updatedAt > until, so the next run picks them up.
-        val until = clock.now() - 1
-        val batch = collectBatch(since = current.lastSyncedAt, until = until)
-        return try {
-            api.push(current.serverUrl, token, batch)
-            settings.markSynced(until)
+        val token = current.token ?: return@withLock SyncOutcome.NotSignedIn
+        val (pushedUpTo, batch) = collectPending(current.lastPushedSeq)
+        try {
+            // Chunks keep each request small; the server upserts by id, so a retry after a
+            // partial failure just resends rows it already has.
+            batch.chunked(MAX_ROWS_PER_REQUEST).forEach { api.push(current.serverUrl, token, it) }
+            settings.markSynced(pushedUpTo, clock.now())
             SyncOutcome.Synced(batch.rowCount)
         } catch (e: ApiException) {
             if (e.status == HTTP_UNAUTHORIZED) {
-                signOut()
+                signOutLocked()
                 SyncOutcome.SessionExpired
             } else {
                 SyncOutcome.Failed(e.message ?: "Sync failed")
@@ -84,33 +93,48 @@ class SyncRepository(
         }
     }
 
-    suspend fun collectBatch(since: Long, until: Long): SyncBatch = SyncBatch(
-        nickname = profile.get()?.nickname,
-        exercises = db.exerciseDao().changed(since, until).map { it.toDto() },
-        templates = db.templateDao().changed(since, until).map { it.toDto() },
-        templateExercises = db.templateDao().changedItems(since, until).map { it.toDto() },
-        sessions = db.sessionDao().changed(since, until).map { it.toDto() },
-        sets = db.setDao().changed(since, until).map { it.toDto() },
-    )
+    /**
+     * Reads the change counter and every row changed after [since] in one transaction, so the
+     * batch is a consistent snapshot. Returns the counter value to store once the push succeeds.
+     */
+    suspend fun collectPending(since: Long): Pair<Long, SyncBatch> = db.withTransaction {
+        val until = db.syncCounterDao().current()
+        until to SyncBatch(
+            nickname = profile.get()?.nickname,
+            exercises = db.exerciseDao().changed(since, until).map { it.toDto() },
+            templates = db.templateDao().changed(since, until).map { it.toDto() },
+            templateExercises = db.templateDao().changedItems(since, until).map { it.toDto() },
+            sessions = db.sessionDao().changed(since, until).map { it.toDto() },
+            sets = db.setDao().changed(since, until).map { it.toDto() },
+        )
+    }
+
+    private suspend fun signOutLocked() {
+        settings.signOut()
+        profile.setEmail(null)
+    }
 
     private suspend fun authenticate(email: String, call: suspend () -> dev.trophy.shared.AuthResponse): AuthOutcome =
-        try {
-            val response = call()
-            settings.signIn(response.token)
-            profile.setEmail(email.trim().lowercase())
-            AuthOutcome.SignedIn
-        } catch (e: ApiException) {
-            AuthOutcome.Failed(e.message ?: "Sign-in failed")
-        } catch (e: HttpRequestTimeoutException) {
-            AuthOutcome.Failed("The server took too long to answer")
-        } catch (e: IOException) {
-            AuthOutcome.Failed("Can't reach the server: ${e.message ?: e.javaClass.simpleName}")
-        } catch (e: SerializationException) {
-            AuthOutcome.Failed("Unexpected answer from the server")
+        lock.withLock {
+            try {
+                val response = call()
+                settings.signIn(response.token)
+                profile.setEmail(email.trim().lowercase())
+                AuthOutcome.SignedIn
+            } catch (e: ApiException) {
+                AuthOutcome.Failed(e.message ?: "Sign-in failed")
+            } catch (e: HttpRequestTimeoutException) {
+                AuthOutcome.Failed("The server took too long to answer")
+            } catch (e: IOException) {
+                AuthOutcome.Failed("Can't reach the server: ${e.message ?: e.javaClass.simpleName}")
+            } catch (e: SerializationException) {
+                AuthOutcome.Failed("Unexpected answer from the server")
+            }
         }
 
     private companion object {
         const val HTTP_UNAUTHORIZED = 401
+        const val MAX_ROWS_PER_REQUEST = 5_000
     }
 }
 

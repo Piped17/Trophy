@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Same rule as data_extraction_rules.xml: never back up the sync token. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/sync.preferences_pb" />
+</full-backup-content>

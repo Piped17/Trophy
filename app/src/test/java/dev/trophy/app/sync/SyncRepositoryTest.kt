@@ -32,11 +32,11 @@ import org.junit.runner.RunWith
 import java.io.IOException
 
 private class FakeSettingsStore(token: String? = "token") : SyncSettingsStore {
-    override val settings = MutableStateFlow(SyncSettings("http://server", token, SyncSettings.NEVER_SYNCED))
+    override val settings = MutableStateFlow(SyncSettings("http://server", token, SyncSettings.NOTHING_PUSHED, SyncSettings.NEVER_SYNCED))
     override suspend fun setServerUrl(url: String) = settings.update { it.copy(serverUrl = url) }
-    override suspend fun signIn(token: String) = settings.update { it.copy(token = token, lastSyncedAt = SyncSettings.NEVER_SYNCED) }
+    override suspend fun signIn(token: String) = settings.update { it.copy(token = token, lastPushedSeq = SyncSettings.NOTHING_PUSHED) }
     override suspend fun signOut() = settings.update { it.copy(token = null) }
-    override suspend fun markSynced(until: Long) = settings.update { it.copy(lastSyncedAt = until) }
+    override suspend fun markSynced(pushedSeq: Long, at: Long) = settings.update { it.copy(lastPushedSeq = pushedSeq, lastSyncedAt = at) }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -122,7 +122,7 @@ class SyncRepositoryTest {
         db.addExercise("bench")
         failWith = IOException("offline")
         assertTrue(sync.sync() is SyncOutcome.Failed)
-        assertEquals(SyncSettings.NEVER_SYNCED, settings.current().lastSyncedAt)
+        assertEquals(SyncSettings.NOTHING_PUSHED, settings.current().lastPushedSeq)
 
         failWith = null
         sync.sync()
@@ -133,5 +133,42 @@ class SyncRepositoryTest {
     fun `server errors are reported with the server's message`() = runTest {
         respondWith = HttpStatusCode.BadRequest
         assertEquals(SyncOutcome.Failed("nope"), sync.sync())
+    }
+
+    @Test
+    fun `changes are found even if the wall clock goes backwards`() = runTest {
+        db.addExercise("bench")
+        val sessionId = workouts.startWorkout(null)
+        workouts.addExercise(sessionId, "bench")
+        sync.sync()
+
+        clock.time -= 10 * 60 * 60 * 1000 // phone clock corrected back ten hours
+        workouts.updateSet(db.setDao().getForSession(sessionId).single().id, 60.0, 10)
+        sync.sync()
+
+        assertEquals(60.0, pushed.last().sets.single().weightKg, 0.0)
+    }
+
+    @Test
+    fun `a write from a stale entity copy is still tracked`() = runTest {
+        db.addExercise("bench")
+        val stale = db.exerciseDao().get("bench")!!
+        sync.sync()
+
+        db.exerciseDao().upsert(stale.copy(name = "Flat Bench"))
+        sync.sync()
+
+        assertEquals("Flat Bench", pushed.last().exercises.single().name)
+    }
+
+    @Test
+    fun `rows written after collection are pushed next time`() = runTest {
+        db.addExercise("bench")
+        val (seenUpTo, first) = sync.collectPending(since = SyncSettings.NOTHING_PUSHED)
+        db.addExercise("squat") // commits after the snapshot was taken
+        val (_, second) = sync.collectPending(since = seenUpTo)
+
+        assertEquals(listOf("bench"), first.exercises.map { it.id })
+        assertEquals(listOf("squat"), second.exercises.map { it.id })
     }
 }

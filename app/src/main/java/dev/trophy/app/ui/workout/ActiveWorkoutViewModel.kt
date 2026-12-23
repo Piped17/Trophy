@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class ActiveWorkoutState(
     val loaded: Boolean = false,
@@ -70,7 +72,10 @@ class ActiveWorkoutViewModel(
         onDone()
     }
 
+    /** Writes run one at a time in the order issued, so fast typing can't store an older value last. */
+    private val writes = Mutex()
+
     private fun launch(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
+        viewModelScope.launch { writes.withLock { block() } }
     }
 }

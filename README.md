@@ -61,11 +61,17 @@ The schema is created and migrated automatically on start (Flyway).
 **Physical phone:** the app only allows plain HTTP to the emulator host and localhost, so for a real phone,
 serve Trophy over HTTPS (for example behind Caddy or nginx with a certificate) and enter the `https://` address.
 
+**Behind a reverse proxy:** sign-in attempts are limited to 10 per minute per client IP. Behind a proxy every
+request appears to come from the proxy, so the limit applies to all users together. That's fine for one person.
+For more users, forwarded-header support needs to be added for your trusted proxy.
+
 ## How it works
 
 - The phone is the source of truth. Every row has a UUID, an `updatedAt` and a soft-delete flag.
-  Sync sends rows changed since the last successful push, and the server upserts them per user.
-  Resending a batch changes nothing.
+- Database triggers give every write a number from a local counter. Sync sends the rows numbered above the
+  last pushed number, so it doesn't depend on the phone's clock.
+- The server upserts rows per user and ignores rows older than the copy it already has. Resending a batch
+  changes nothing.
 - A set with 0 reps is a placeholder. Placeholders are dropped when you finish a workout.
 - Personal records per exercise: the heaviest weight, the best estimated 1RM (Epley: `weight × (1 + reps / 30)`)
   and the best single-set volume. A set that beats any of them gets a trophy badge.
