@@ -1,5 +1,7 @@
 # Trophy
 
+AI DISCLAIMER: This project was created via agentic development
+
 A simple strength-training tracker.
 
 - **Android app** (`app/`): plan workouts from a library of about 60 exercises or your own custom ones, log weight × reps,
