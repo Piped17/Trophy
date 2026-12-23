@@ -69,7 +69,7 @@ class ActiveWorkoutViewModel(
 
     fun adjustRest(deltaSeconds: Int) = restTimer.adjust(deltaSeconds)
     fun skipRest() = restTimer.skip()
-    fun restElapsed() = restTimer.finished()
+    fun restElapsed(endsAt: Long) = restTimer.finished(endsAt)
 
     fun updateSet(setId: String, weightKg: Double, reps: Int) = launch { workouts.updateSet(setId, weightKg, reps) }
     fun addSet(exerciseId: String) = launch { workouts.addSet(sessionId, exerciseId) }

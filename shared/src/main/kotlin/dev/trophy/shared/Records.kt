@@ -39,13 +39,20 @@ object Records {
         }
     }
 
-    /** Which records [set] would beat. Ties are not records. */
+    /**
+     * Below this many kg two weights count as the same lift. Weights typed in lb are rounded to 0.1 lb
+     * (about 0.045 kg), so retyping a PR shown in lb must not count as beating it. Real increments are 0.25 kg+.
+     */
+    const val SAME_WEIGHT_KG = 0.05
+
+    /** Which records [set] would beat. Ties (within [SAME_WEIGHT_KG] of weight) are not records. */
     fun beats(set: LiftSet, records: PersonalRecords): Set<RecordKind> {
         if (!set.isValid()) return emptySet()
+        val e1rmSlack = estimatedOneRepMax(SAME_WEIGHT_KG, set.reps)
         return buildSet {
-            if (set.weightKg > records.heaviestKg) add(RecordKind.HEAVIEST)
-            if (estimatedOneRepMax(set.weightKg, set.reps) > records.bestE1rmKg) add(RecordKind.E1RM)
-            if (setVolume(set) > records.bestSetVolumeKg) add(RecordKind.VOLUME)
+            if (set.weightKg > records.heaviestKg + SAME_WEIGHT_KG) add(RecordKind.HEAVIEST)
+            if (estimatedOneRepMax(set.weightKg, set.reps) > records.bestE1rmKg + e1rmSlack) add(RecordKind.E1RM)
+            if (setVolume(set) > records.bestSetVolumeKg + SAME_WEIGHT_KG * set.reps) add(RecordKind.VOLUME)
         }
     }
 

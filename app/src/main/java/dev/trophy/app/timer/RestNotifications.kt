@@ -27,7 +27,7 @@ class AndroidRestAlarm(context: Context) : RestAlarm {
     private val alarms = this.context.getSystemService(AlarmManager::class.java)
 
     override fun schedule(endsAt: Long) {
-        val intent = RestNotifications.finishedIntent(context)
+        val intent = RestNotifications.finishedIntent(context, endsAt)
         // Exact so the buzz lands on time; without the exact-alarm permission Android may delay it a little.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, intent)
@@ -46,14 +46,18 @@ class AndroidRestAlarm(context: Context) : RestAlarm {
 /** Fires when rest is over: clears the timer and alerts with a notification and vibration. */
 class RestFinishedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as TrophyApplication).container.restTimer.finished()
-        RestNotifications.cancelCountdown(context)
+        val endsAt = intent.getLongExtra(RestNotifications.EXTRA_ENDS_AT, 0L)
+        val timer = (context.applicationContext as TrophyApplication).container.restTimer
+        timer.finished(endsAt)
+        // A newer rest keeps its own countdown notification.
+        if (timer.state.value == null) RestNotifications.cancelCountdown(context)
         // The "rest over" channel vibrates; without notification access, vibrate directly instead.
         if (!RestNotifications.showDone(context)) RestNotifications.vibrate(context)
     }
 }
 
 object RestNotifications {
+    const val EXTRA_ENDS_AT = "ends_at"
     private const val TAG = "RestTimer"
     private const val CHANNEL_COUNTDOWN = "rest_countdown"
     private const val CHANNEL_DONE = "rest_done"
@@ -78,10 +82,11 @@ object RestNotifications {
         )
     }
 
-    fun finishedIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+    /** One request code for every rest, so scheduling a new one replaces the old alarm and cancel() matches it. */
+    fun finishedIntent(context: Context, endsAt: Long = 0L): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
-        Intent(context, RestFinishedReceiver::class.java),
+        Intent(context, RestFinishedReceiver::class.java).putExtra(EXTRA_ENDS_AT, endsAt),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -116,7 +121,13 @@ object RestNotifications {
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()
+        if (!channelEnabled(context, CHANNEL_DONE)) return false
         return post(context, ID_DONE, notification)
+    }
+
+    private fun channelEnabled(context: Context, id: String): Boolean {
+        val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(id)
+        return channel != null && channel.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     fun vibrate(context: Context) {

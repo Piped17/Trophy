@@ -45,6 +45,15 @@ class RecordsTest {
     }
 
     @Test
+    fun `retyping a record shown in pounds is not a new record`() {
+        val previous = LiftSet(80.0, 5)
+        val records = Records.compute(listOf(previous))
+        val retyped = LiftSet(176.4 / 2.2046226218, 5) // 80 kg shows as 176.4 lb; typing it back gives 80.0136 kg
+        assertTrue(Records.beats(retyped, records).isEmpty())
+        assertEquals(RecordKind.entries.toSet(), Records.beats(LiftSet(80.25, 5), records))
+    }
+
+    @Test
     fun `first ever set beats everything`() {
         assertEquals(RecordKind.entries.toSet(), Records.beats(LiftSet(20.0, 10), PersonalRecords()))
     }

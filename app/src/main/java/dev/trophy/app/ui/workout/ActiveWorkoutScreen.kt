@@ -49,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -227,14 +228,18 @@ private fun ExerciseCard(
                 IconButton(onClick = onRemoveExercise) { Icon(Icons.Filled.Close, contentDescription = "Remove exercise") }
             }
             ComparisonSummary(block)
-            block.sets.forEach { line ->
-                SetRow(
-                    line,
-                    done = line.row.id in done,
-                    onUpdate = onUpdate,
-                    onTick = { onTick(line.row.id) },
-                    onRemove = { onRemoveSet(line.row.id) },
-                )
+            // Keyed by unit: saved field text is restored by position, not by its inputs, so without this
+            // "80" typed in kg could come back under an "lb" label after switching units.
+            key(LocalWeightUnit.current) {
+                block.sets.forEach { line ->
+                    SetRow(
+                        line,
+                        done = line.row.id in done,
+                        onUpdate = onUpdate,
+                        onTick = { onTick(line.row.id) },
+                        onRemove = { onRemoveSet(line.row.id) },
+                    )
+                }
             }
             TextButton(onClick = onAddSet) {
                 Icon(Icons.Filled.Add, contentDescription = null)
@@ -389,7 +394,7 @@ private fun rememberSetTicker(toggle: (String) -> Unit): (String) -> Unit {
 
 /** Bottom bar with the rest countdown and controls; shown only while resting. */
 @Composable
-private fun RestBar(rest: RestState, onAdjust: (Int) -> Unit, onSkip: () -> Unit, onElapsed: () -> Unit) {
+private fun RestBar(rest: RestState, onAdjust: (Int) -> Unit, onSkip: () -> Unit, onElapsed: (Long) -> Unit) {
     val now by produceState(System.currentTimeMillis(), rest) {
         while (true) {
             value = System.currentTimeMillis()
@@ -397,7 +402,7 @@ private fun RestBar(rest: RestState, onAdjust: (Int) -> Unit, onSkip: () -> Unit
         }
     }
     val remaining = rest.remainingMillis(now)
-    LaunchedEffect(remaining == 0L) { if (remaining == 0L) onElapsed() }
+    LaunchedEffect(remaining == 0L) { if (remaining == 0L) onElapsed(rest.endsAt) }
 
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, tonalElevation = 3.dp) {
         Column(Modifier.navigationBarsPadding()) {

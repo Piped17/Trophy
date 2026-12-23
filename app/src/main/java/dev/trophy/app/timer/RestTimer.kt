@@ -48,9 +48,12 @@ class RestTimer(private val clock: Clock, private val alarm: RestAlarm) {
         alarm.cancel()
     }
 
-    /** The rest ran out (the alarm fired, or the screen saw it reach zero). */
-    fun finished() {
-        _state.value = null
+    /**
+     * The rest ending at [endsAt] ran out (its alarm fired, or the screen saw it reach zero).
+     * A newer rest started in the meantime is left running.
+     */
+    fun finished(endsAt: Long) {
+        _state.compareAndSet(_state.value?.takeIf { it.endsAt == endsAt } ?: return, null)
     }
 
     private fun begin(state: RestState) {

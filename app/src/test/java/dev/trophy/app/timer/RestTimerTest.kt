@@ -55,9 +55,19 @@ class RestTimerTest {
         assertEquals(1, alarm.cancelled)
 
         timer.start(90)
-        timer.finished()
+        timer.finished(now + 90_000)
         assertNull(timer.state.value)
         assertEquals(1, alarm.cancelled)
+    }
+
+    @Test
+    fun `an old alarm does not end a newer rest`() {
+        timer.start(90)
+        val oldEnd = now + 90_000
+        now += 90_000
+        timer.start(60)
+        timer.finished(oldEnd)
+        assertEquals(now + 60_000, timer.state.value?.endsAt)
     }
 
     @Test
