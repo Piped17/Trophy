@@ -26,6 +26,10 @@
     <header class="topbar">
       <h1>Trophy</h1>
       <span id="nickname" class="muted"></span>
+      <div id="unit-toggle" class="segmented" role="group" aria-label="Weight unit">
+        <button type="button" data-unit="kg" aria-pressed="true">kg</button>
+        <button type="button" data-unit="lb" aria-pressed="false">lb</button>
+      </div>
       <button id="sign-out" class="ghost" type="button">Sign out</button>
     </header>
 
@@ -45,7 +49,7 @@
         <figure class="card chart-card">
           <figcaption>
             <h2>Weekly volume</h2>
-            <span class="muted">kg lifted per week, last 12 weeks</span>
+            <span class="muted"><span class="unit-label">kg</span> lifted per week, last 12 weeks</span>
             <button class="ghost table-toggle" type="button" data-target="volume">Show table</button>
           </figcaption>
           <div class="chart-box"><canvas id="volume-chart" aria-label="Weekly volume bar chart" role="img"></canvas></div>

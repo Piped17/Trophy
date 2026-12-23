@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.WorkoutRepository
 import dev.trophy.app.ui.common.EmptyState
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,7 @@ fun HistoryScreen(onOpenSession: (String) -> Unit) {
     val viewModel = trophyViewModel { HistoryViewModel(it.workoutRepository) }
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
 
+    val unit = LocalWeightUnit.current
     Scaffold(topBar = { TopAppBar(title = { Text("History") }) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             if (sessions.isEmpty()) {
@@ -44,7 +46,7 @@ fun HistoryScreen(onOpenSession: (String) -> Unit) {
                     overlineContent = { Text(Format.dateTime(session.startedAt)) },
                     supportingContent = {
                         Text(
-                            "${session.exerciseCount} exercises · ${session.setCount} sets · ${Format.volume(session.volumeKg)}",
+                            "${session.exerciseCount} exercises · ${session.setCount} sets · ${Format.volume(session.volumeKg, unit)}",
                         )
                     },
                     onClick = { onOpenSession(session.id) },

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.common.trophyViewModel
 import dev.trophy.app.ui.exercises.ExercisePickerDialog
 import dev.trophy.app.ui.theme.Gold
@@ -204,6 +205,7 @@ private fun ExerciseCard(
 @Composable
 private fun ComparisonSummary(block: ExerciseBlock) {
     val context = block.context ?: return
+    val unit = LocalWeightUnit.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodySmall
     if (context.lastSets.isEmpty()) {
@@ -211,13 +213,13 @@ private fun ComparisonSummary(block: ExerciseBlock) {
         return
     }
     Text(
-        "Last time: " + context.lastSets.joinToString(", ") { Format.set(it.weightKg, it.reps) },
+        "Last time: " + context.lastSets.joinToString(", ") { Format.set(it.weightKg, it.reps, unit) },
         style = style,
         color = muted,
     )
     val records = context.records
     Text(
-        "PR: ${Format.weight(records.heaviestKg)} kg heaviest · e1RM ${Format.weight(records.bestE1rmKg)} kg",
+        "PR: ${Format.weightWithUnit(records.heaviestKg, unit)} heaviest · e1RM ${Format.weightWithUnit(records.bestE1rmKg, unit)}",
         style = style,
         color = muted,
     )
@@ -225,7 +227,7 @@ private fun ComparisonSummary(block: ExerciseBlock) {
         val diff = block.volumeKg - block.lastVolumeKg
         val sign = if (diff >= 0) "+" else "−"
         Text(
-            "Volume ${Format.volume(block.volumeKg)} ($sign${Format.volume(kotlin.math.abs(diff))} vs last time)",
+            "Volume ${Format.volume(block.volumeKg, unit)} ($sign${Format.volume(kotlin.math.abs(diff), unit)} vs last time)",
             style = style,
             color = if (diff >= 0) MaterialTheme.colorScheme.tertiary else muted,
         )
@@ -235,11 +237,15 @@ private fun ComparisonSummary(block: ExerciseBlock) {
 @Composable
 private fun SetRow(line: SetLine, onUpdate: (String, Double, Int) -> Unit, onRemove: () -> Unit) {
     val row = line.row
-    var weightText by rememberSaveable(row.id) { mutableStateOf(Format.weightInput(row.weightKg)) }
+    val unit = LocalWeightUnit.current
+    var weightText by rememberSaveable(row.id, unit) { mutableStateOf(Format.weightInput(row.weightKg, unit)) }
+    // The exact kg behind the text, so a converted lb value that was not retyped is saved unchanged
+    // (176.4 lb read back would otherwise become 80.01 kg and look like a new record).
+    var weightKg by rememberSaveable(row.id, unit) { mutableStateOf(row.weightKg) }
     var repsText by rememberSaveable(row.id) { mutableStateOf(if (row.reps > 0) row.reps.toString() else "") }
 
     fun commit() {
-        onUpdate(row.id, Format.parseWeight(weightText) ?: 0.0, repsText.toIntOrNull() ?: 0)
+        onUpdate(row.id, weightKg, repsText.toIntOrNull() ?: 0)
     }
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,10 +254,11 @@ private fun SetRow(line: SetLine, onUpdate: (String, Double, Int) -> Unit, onRem
             value = weightText,
             onValueChange = { text ->
                 weightText = text.filter { it.isDigit() || it == '.' || it == ',' }.take(6)
+                weightKg = Format.parseWeight(weightText, unit) ?: 0.0
                 commit()
             },
-            label = { Text("kg") },
-            placeholder = line.lastTime?.let { { Text(Format.weightInput(it.weightKg)) } },
+            label = { Text(unit.label) },
+            placeholder = line.lastTime?.let { { Text(Format.weightInput(it.weightKg, unit)) } },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.weight(1f),
@@ -278,7 +285,8 @@ private fun SetRow(line: SetLine, onUpdate: (String, Double, Int) -> Unit, onRem
             )
         } else if (last != null && weightText.isEmpty() && repsText.isEmpty()) {
             TextButton(onClick = {
-                weightText = Format.weightInput(last.weightKg)
+                weightText = Format.weightInput(last.weightKg, unit)
+                weightKg = last.weightKg
                 repsText = last.reps.toString()
                 commit()
             }) { Text("Same") }

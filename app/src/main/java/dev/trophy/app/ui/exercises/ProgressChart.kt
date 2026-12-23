@@ -1,5 +1,6 @@
 package dev.trophy.app.ui.exercises
 
+import dev.trophy.app.data.WeightUnit
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.trophy.app.data.ProgressPoint
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.theme.LocalDarkTheme
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -73,12 +75,13 @@ private val DarkChart = ChartColors(
 )
 
 /**
- * Top-set weight and estimated 1RM per session, both in kg on one shared axis.
+ * Top-set weight and estimated 1RM per session, both on one shared axis in the user's unit.
  * Tap or drag to inspect a session; the readout lists both series.
  */
 @Composable
 fun ProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modifier) {
     val colors = if (LocalDarkTheme.current) DarkChart else LightChart
+    val unit = LocalWeightUnit.current
     val measurer = rememberTextMeasurer()
     val surface = MaterialTheme.colorScheme.background
     var selected by remember(points) { mutableStateOf(points.lastIndex) }
@@ -91,12 +94,12 @@ fun ProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modifier) {
         }
         Text(
             selectedPoint?.let {
-                "${Format.date(it.startedAt)}: top set ${Format.weight(it.topWeightKg)} kg · e1RM ${Format.weight(it.bestE1rmKg)} kg"
+                "${Format.date(it.startedAt)}: top set ${Format.weightWithUnit(it.topWeightKg, unit)} · e1RM ${Format.weightWithUnit(it.bestE1rmKg, unit)}"
             } ?: "",
             style = MaterialTheme.typography.bodyMedium,
         )
         val description = "Progress chart over ${points.size} sessions. " + (
-            selectedPoint?.let { "Latest top set ${Format.weight(points.last().topWeightKg)} kg." } ?: ""
+            selectedPoint?.let { "Latest top set ${Format.weightWithUnit(points.last().topWeightKg, unit)}." } ?: ""
             )
         Canvas(
             Modifier
@@ -112,7 +115,7 @@ fun ProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modifier) {
                     }
                 },
         ) {
-            drawChart(points, selected, colors, surface, measurer)
+            drawChart(points, selected, unit, colors, surface, measurer)
         }
     }
 }
@@ -136,7 +139,7 @@ private fun plotX(index: Int, count: Int, width: Float): Float {
 private fun nearestIndex(x: Float, count: Int, width: Float): Int =
     (0 until count).minByOrNull { abs(plotX(it, count, width) - x) } ?: 0
 
-/** Rounds the axis to a step of 5, 10, 20, 25 or 50 kg so ticks are readable. */
+/** Rounds the axis to a step of 5, 10, 20, 25, 50 or 100 (kg or lb) so ticks are readable. */
 internal fun axisRange(values: List<Double>): Triple<Double, Double, Double> {
     val min = values.min()
     val max = values.max()
@@ -147,9 +150,19 @@ internal fun axisRange(values: List<Double>): Triple<Double, Double, Double> {
     return Triple(low, high, step)
 }
 
-private fun DrawScope.drawChart(points: List<ProgressPoint>, selected: Int, colors: ChartColors, surface: Color, measurer: TextMeasurer) {
+private fun DrawScope.drawChart(
+    points: List<ProgressPoint>,
+    selected: Int,
+    unit: WeightUnit,
+    colors: ChartColors,
+    surface: Color,
+    measurer: TextMeasurer,
+) {
     if (points.isEmpty()) return
-    val values = points.flatMap { listOf(it.topWeightKg, it.bestE1rmKg) }
+    // Plot in the display unit so the axis steps are round numbers in that unit.
+    val topSets = points.map { unit.fromKg(it.topWeightKg) }
+    val e1rms = points.map { unit.fromKg(it.bestE1rmKg) }
+    val values = topSets + e1rms
     val (low, high, step) = axisRange(values)
     val top = 8f
     val bottom = size.height - BOTTOM_GUTTER
@@ -161,7 +174,7 @@ private fun DrawScope.drawChart(points: List<ProgressPoint>, selected: Int, colo
     while (tick <= high + 1e-6) {
         val ty = y(tick)
         drawLine(if (tick == low) colors.axis else colors.grid, Offset(LEFT_GUTTER, ty), Offset(size.width, ty), strokeWidth = 1f)
-        val label = measurer.measure(Format.weight(tick), tickStyle)
+        val label = measurer.measure(Format.weight(unit.toKg(tick), unit), tickStyle)
         drawText(label, topLeft = Offset(LEFT_GUTTER - 6f - label.size.width, ty - label.size.height / 2f))
         tick += step
     }
@@ -170,8 +183,8 @@ private fun DrawScope.drawChart(points: List<ProgressPoint>, selected: Int, colo
     val sx = plotX(selected, points.size, size.width)
     drawLine(colors.axis, Offset(sx, top), Offset(sx, bottom), strokeWidth = 1.5f)
 
-    drawSeries(points.map { it.bestE1rmKg }, colors.e1rm, surface, ::y, selected)
-    drawSeries(points.map { it.topWeightKg }, colors.topSet, surface, ::y, selected)
+    drawSeries(e1rms, colors.e1rm, surface, ::y, selected)
+    drawSeries(topSets, colors.topSet, surface, ::y, selected)
 }
 
 private fun DrawScope.drawSeries(values: List<Double>, color: Color, ring: Color, y: (Double) -> Float, selected: Int) {

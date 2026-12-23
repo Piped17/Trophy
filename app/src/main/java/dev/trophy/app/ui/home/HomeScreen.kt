@@ -36,6 +36,7 @@ import dev.trophy.app.data.db.SessionSummary
 import dev.trophy.app.data.db.TemplateEntity
 import dev.trophy.app.ui.common.EmptyState
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.SectionHeader
 import dev.trophy.app.ui.common.trophyViewModel
@@ -82,6 +83,7 @@ fun HomeScreen(onOpenWorkout: (String) -> Unit, onOpenSession: (String) -> Unit)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val unit = LocalWeightUnit.current
     Scaffold(topBar = { TopAppBar(title = { Text(if (state.nickname.isEmpty()) "Today" else "Hi, ${state.nickname}") }) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             val active = state.active
@@ -133,7 +135,7 @@ fun HomeScreen(onOpenWorkout: (String) -> Unit, onOpenSession: (String) -> Unit)
                 ListCard(
                     headlineContent = { Text(session.name) },
                     supportingContent = {
-                        Text("${Format.date(session.startedAt)} · ${session.setCount} sets · ${Format.volume(session.volumeKg)}")
+                        Text("${Format.date(session.startedAt)} · ${session.setCount} sets · ${Format.volume(session.volumeKg, unit)}")
                     },
                     onClick = { onOpenSession(session.id) },
                 )

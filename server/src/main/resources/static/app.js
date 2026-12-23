@@ -2,15 +2,26 @@
 // textContent / DOM APIs, never innerHTML, so names typed in the app can't inject markup.
 
 const TOKEN_KEY = "trophy.token";
+const UNIT_KEY = "trophy.unit";
+const LB_PER_KG = 2.2046226218;
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const numberFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const kgFmt = (kg) => `${numberFmt.format(kg)} kg`;
+const wholeFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+
+// The server sends kg; this unit only changes what is shown. Remembered per browser.
+let unit = localStorage.getItem(UNIT_KEY) === "lb" ? "lb" : "kg";
+/** kg → the display unit, rounded to one decimal so charts and tables agree. */
+const toUnit = (kg) => Math.round((unit === "lb" ? kg * LB_PER_KG : kg) * 10) / 10;
+/** A weight already in the display unit: 176.4 → "176.4 lb". */
+const unitFmt = (value) => `${numberFmt.format(value)} ${unit}`;
+const weightFmt = (kg) => unitFmt(toUnit(kg));
+const volumeFmt = (kg) => `${wholeFmt.format(toUnit(kg))} ${unit}`;
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const shortDateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 const $ = (id) => document.getElementById(id);
 const charts = {};
-let state = { summary: null, exercises: [], progress: null, oldestSession: null };
+let state = { summary: null, exercises: [], progress: null, sessions: [], oldestSession: null };
 
 // ---------- API ----------
 
@@ -61,6 +72,7 @@ async function showDashboard() {
     renderWeekCharts(summary.weeks);
     renderExerciseSelect(exercises);
     renderRecords(exercises);
+    state.sessions = [];
     $("recent-list").replaceChildren();
     appendSessions(sessions);
   } catch (e) {
@@ -82,7 +94,7 @@ function renderTiles(summary) {
   $("kpi-month").textContent = numberFmt.format(summary.sessionsThisMonth);
   $("kpi-streak").textContent = `${summary.streakWeeks} ${summary.streakWeeks === 1 ? "week" : "weeks"}`;
   $("kpi-total").textContent = numberFmt.format(summary.totalSessions);
-  $("kpi-volume").textContent = kgFmt(Math.round(summary.totalVolumeKg));
+  $("kpi-volume").textContent = volumeFmt(summary.totalVolumeKg);
 }
 
 // ---------- Charts ----------
@@ -205,14 +217,14 @@ function renderWeekCharts(weeks) {
   const t = theme();
   const labels = weeks.map((w) => shortDateFmt.format(new Date(`${w.weekStart}T00:00:00`)));
 
-  const volumeOptions = baseOptions(t, { yTitle: "kg" });
+  const volumeOptions = baseOptions(t, { yTitle: unit });
   volumeOptions.plugins.tooltip.callbacks = {
     title: (items) => `Week of ${dateFmt.format(new Date(`${weeks[items[0].dataIndex].weekStart}T00:00:00`))}`,
-    label: (item) => ` Volume: ${kgFmt(item.raw)}`,
+    label: (item) => ` Volume: ${wholeFmt.format(item.raw)} ${unit}`,
   };
   replaceChart("volume", "volume-chart", {
     type: "bar",
-    data: { labels, datasets: [barDataset(t, "Volume", weeks.map((w) => Math.round(w.volumeKg)))] },
+    data: { labels, datasets: [barDataset(t, "Volume", weeks.map((w) => Math.round(toUnit(w.volumeKg))))] },
     options: volumeOptions,
   });
 
@@ -228,7 +240,7 @@ function renderWeekCharts(weeks) {
     options: sessionOptions,
   });
 
-  fillTable($("volume-table"), ["Week of", "Volume (kg)"], weeks.map((w) => [w.weekStart, Math.round(w.volumeKg)]));
+  fillTable($("volume-table"), ["Week of", `Volume (${unit})`], weeks.map((w) => [w.weekStart, wholeFmt.format(toUnit(w.volumeKg))]));
   fillTable($("sessions-table"), ["Week of", "Workouts"], weeks.map((w) => [w.weekStart, w.sessions]));
 }
 
@@ -280,20 +292,20 @@ function lineDataset(color, surface, label, data) {
 function renderProgress(progress) {
   const t = theme();
   const points = progress.points;
-  const options = baseOptions(t, { yTitle: "kg" });
+  const options = baseOptions(t, { yTitle: unit });
   options.scales.y.beginAtZero = false;
   options.layout = { padding: { right: 96 } }; // room for the end labels
   options.plugins.tooltip.callbacks = {
     title: (items) => dateFmt.format(new Date(points[items[0].dataIndex].startedAt)),
-    label: (item) => ` ${item.dataset.label}: ${kgFmt(item.raw)}`,
+    label: (item) => ` ${item.dataset.label}: ${unitFmt(item.raw)}`,
   };
   replaceChart("progress", "progress-chart", {
     type: "line",
     data: {
       labels: points.map((p) => shortDateFmt.format(new Date(p.startedAt))),
       datasets: [
-        lineDataset(t.s1, t.surface, "Top set", points.map((p) => p.topWeightKg)),
-        lineDataset(t.s2, t.surface, "Est. 1RM", points.map((p) => Math.round(p.bestE1rmKg * 10) / 10)),
+        lineDataset(t.s1, t.surface, "Top set", points.map((p) => toUnit(p.topWeightKg))),
+        lineDataset(t.s2, t.surface, "Est. 1RM", points.map((p) => toUnit(p.bestE1rmKg))),
       ],
     },
     options,
@@ -301,11 +313,16 @@ function renderProgress(progress) {
   });
   fillTable(
     $("progress-table"),
-    ["Date", "Top set (kg)", "Est. 1RM (kg)", "Volume (kg)"],
+    ["Date", `Top set (${unit})`, `Est. 1RM (${unit})`, `Volume (${unit})`],
     points
       .slice()
       .reverse()
-      .map((p) => [dateFmt.format(new Date(p.startedAt)), p.topWeightKg, numberFmt.format(p.bestE1rmKg), Math.round(p.volumeKg)]),
+      .map((p) => [
+        dateFmt.format(new Date(p.startedAt)),
+        numberFmt.format(toUnit(p.topWeightKg)),
+        numberFmt.format(toUnit(p.bestE1rmKg)),
+        wholeFmt.format(toUnit(p.volumeKg)),
+      ]),
   );
 }
 
@@ -343,12 +360,12 @@ function renderRecords(exercises) {
   container.className = "";
   fillTable(
     container,
-    ["Exercise", "Heaviest (kg)", "Est. 1RM (kg)", "Best set (kg)", "Workouts", "Last done"],
+    ["Exercise", `Heaviest (${unit})`, `Est. 1RM (${unit})`, `Best set (${unit})`, "Workouts", "Last done"],
     exercises.map((e) => [
       e.name,
-      e.records.heaviestKg,
-      e.records.bestE1rmKg,
-      Math.round(e.records.bestSetVolumeKg),
+      numberFmt.format(toUnit(e.records.heaviestKg)),
+      numberFmt.format(toUnit(e.records.bestE1rmKg)),
+      wholeFmt.format(toUnit(e.records.bestSetVolumeKg)),
       e.sessions,
       dateFmt.format(new Date(e.lastPerformed)),
     ]),
@@ -363,6 +380,7 @@ function appendSessions(sessions) {
     empty.textContent = "No workouts yet.";
     list.appendChild(empty);
   }
+  state.sessions.push(...sessions);
   for (const s of sessions) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
@@ -370,12 +388,12 @@ function appendSessions(sessions) {
     name.textContent = s.name;
     const meta = document.createElement("span");
     meta.className = "muted";
-    meta.textContent = `${dateFmt.format(new Date(s.startedAt))} · ${kgFmt(Math.round(s.volumeKg))}`;
+    meta.textContent = `${dateFmt.format(new Date(s.startedAt))} · ${volumeFmt(s.volumeKg)}`;
     summary.append(name, meta);
     const ul = document.createElement("ul");
     for (const exercise of s.exercises) {
       const li = document.createElement("li");
-      li.textContent = `${exercise.name}: ${exercise.sets.map((set) => `${numberFmt.format(set.weightKg)} × ${set.reps}`).join(", ")}`;
+      li.textContent = `${exercise.name}: ${exercise.sets.map((set) => `${weightFmt(set.weightKg)} × ${set.reps}`).join(", ")}`;
       ul.appendChild(li);
     }
     details.append(summary, ul);
@@ -426,6 +444,42 @@ document.querySelectorAll(".table-toggle").forEach((button) => {
     button.textContent = table.hidden ? "Show table" : "Hide table";
   });
 });
+
+// ---------- Weight unit ----------
+
+function showUnit() {
+  document.querySelectorAll("#unit-toggle button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.unit === unit));
+  });
+  document.querySelectorAll(".unit-label").forEach((label) => {
+    label.textContent = unit;
+  });
+}
+
+/** Redraws everything that shows a weight from the data already loaded. */
+function rerenderWeights() {
+  if (state.summary) {
+    renderTiles(state.summary);
+    renderWeekCharts(state.summary.weeks);
+  }
+  if (state.progress) renderProgress(state.progress);
+  renderRecords(state.exercises);
+  const loaded = state.sessions;
+  state.sessions = [];
+  $("recent-list").replaceChildren();
+  appendSessions(loaded);
+}
+
+document.querySelectorAll("#unit-toggle button").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (button.dataset.unit === unit) return;
+    unit = button.dataset.unit;
+    localStorage.setItem(UNIT_KEY, unit);
+    showUnit();
+    rerenderWeights();
+  });
+});
+showUnit();
 
 // Dark mode has its own selected steps; redraw charts when the OS theme changes.
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {

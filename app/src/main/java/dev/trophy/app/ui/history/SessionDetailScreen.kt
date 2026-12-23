@@ -35,6 +35,7 @@ import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.WorkoutRepository
 import dev.trophy.app.sync.SyncScheduler
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -70,6 +71,7 @@ fun SessionDetailScreen(sessionId: String, onBack: () -> Unit, onOpenExercise: (
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val byExercise = sets.groupBy { it.exerciseId }.values.sortedBy { it.first().exerciseOrder }
 
+    val unit = LocalWeightUnit.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -107,7 +109,7 @@ fun SessionDetailScreen(sessionId: String, onBack: () -> Unit, onOpenExercise: (
                             modifier = Modifier.clickable { onOpenExercise(rows.first().exerciseId) },
                         )
                         rows.sortedBy { it.setIndex }.forEachIndexed { i, row ->
-                            Text("Set ${i + 1}: ${Format.set(row.weightKg, row.reps)}")
+                            Text("Set ${i + 1}: ${Format.set(row.weightKg, row.reps, unit)}")
                         }
                     }
                 }

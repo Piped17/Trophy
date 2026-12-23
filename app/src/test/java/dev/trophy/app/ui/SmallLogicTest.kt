@@ -1,5 +1,6 @@
 package dev.trophy.app.ui
 
+import dev.trophy.app.data.WeightUnit
 import dev.trophy.app.data.db.ExerciseEntity
 import dev.trophy.app.ui.common.Format
 import dev.trophy.app.ui.exercises.axisRange
@@ -10,6 +11,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 class SmallLogicTest {
     @Test
@@ -22,9 +25,29 @@ class SmallLogicTest {
 
     @Test
     fun `weight parsing accepts comma and dot`() {
-        assertEquals(82.5, Format.parseWeight("82,5")!!, 0.0)
-        assertEquals(82.5, Format.parseWeight("82.5")!!, 0.0)
-        assertNull(Format.parseWeight("abc"))
+        assertEquals(82.5, Format.parseWeight("82,5", WeightUnit.KG)!!, 0.0)
+        assertEquals(82.5, Format.parseWeight("82.5", WeightUnit.KG)!!, 0.0)
+        assertNull(Format.parseWeight("abc", WeightUnit.KG))
+    }
+
+    @Test
+    fun `pounds are converted to kg when typed and back when shown`() {
+        assertEquals(61.235, Format.parseWeight("135", WeightUnit.LB)!!, 0.001)
+        assertEquals(100.0, WeightUnit.LB.toKg(WeightUnit.LB.fromKg(100.0)), 1e-9)
+        assertEquals("135", Format.weightInput(Format.parseWeight("135", WeightUnit.LB)!!, WeightUnit.LB))
+    }
+
+    @Test
+    fun `weights are rounded per unit`() {
+        // Format follows the device locale, so build the expected separators from it.
+        val symbols = DecimalFormatSymbols(Locale.getDefault())
+        val dot = symbols.decimalSeparator
+        val thousands = symbols.groupingSeparator
+        assertEquals("82${dot}5", Format.weight(82.5, WeightUnit.KG))
+        assertEquals("176${dot}4 lb", Format.weightWithUnit(80.0, WeightUnit.LB))
+        assertEquals("80 kg × 5", Format.set(80.0, 5, WeightUnit.KG))
+        assertEquals("", Format.weightInput(0.0, WeightUnit.LB))
+        assertEquals("2${thousands}205 lb", Format.volume(1000.0, WeightUnit.LB))
     }
 
     @Test

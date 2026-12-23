@@ -39,6 +39,7 @@ import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.AppPreferences
 import dev.trophy.app.data.ProfileRepository
 import dev.trophy.app.data.ThemeMode
+import dev.trophy.app.data.WeightUnit
 import dev.trophy.app.sync.SyncOutcome
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncSettings
@@ -73,6 +74,10 @@ class SettingsViewModel(
 
     fun setTheme(theme: ThemeMode) {
         viewModelScope.launch { preferences.setTheme(theme) }
+    }
+
+    fun setUnit(unit: WeightUnit) {
+        viewModelScope.launch { preferences.setUnit(unit) }
     }
 
     val profile = profiles.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -173,6 +178,14 @@ fun SettingsScreen() {
                         selected = app.theme,
                         onSelect = viewModel::setTheme,
                     )
+                }
+                SettingsSection("Weight unit") {
+                    ChoiceRow(
+                        options = WeightUnit.entries.map { it to it.label },
+                        selected = app.unit,
+                        onSelect = viewModel::setUnit,
+                    )
+                    HelpText("Weights are stored in kg, so you can switch at any time without losing precision.")
                 }
             }
 
