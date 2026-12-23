@@ -2,13 +2,16 @@ package dev.trophy.app.ui.workout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.trophy.app.data.AppPreferences
 import dev.trophy.app.data.ExerciseContext
 import dev.trophy.app.data.ExerciseRepository
 import dev.trophy.app.data.WorkoutRepository
 import dev.trophy.app.data.db.SessionEntity
 import dev.trophy.app.sync.SyncScheduler
+import dev.trophy.app.timer.RestTimer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -28,6 +31,8 @@ class ActiveWorkoutViewModel(
     private val workouts: WorkoutRepository,
     private val exercises: ExerciseRepository,
     private val syncScheduler: SyncScheduler,
+    private val restTimer: RestTimer,
+    private val preferences: AppPreferences,
 ) : ViewModel() {
     private val contexts = MutableStateFlow<Map<String, ExerciseContext>>(emptyMap())
     private val requested = mutableSetOf<String>()
@@ -51,6 +56,21 @@ class ActiveWorkoutViewModel(
         }
     }
 
+    /** Sets ticked as done in this visit to the screen; ticking one starts the rest timer. */
+    private val _done = MutableStateFlow<Set<String>>(emptySet())
+    val done = _done.asStateFlow()
+    val rest = restTimer.state
+
+    fun toggleDone(setId: String) {
+        val nowDone = setId !in _done.value
+        _done.update { if (nowDone) it + setId else it - setId }
+        if (nowDone) viewModelScope.launch { restTimer.start(preferences.current().restSeconds) }
+    }
+
+    fun adjustRest(deltaSeconds: Int) = restTimer.adjust(deltaSeconds)
+    fun skipRest() = restTimer.skip()
+    fun restElapsed() = restTimer.finished()
+
     fun updateSet(setId: String, weightKg: Double, reps: Int) = launch { workouts.updateSet(setId, weightKg, reps) }
     fun addSet(exerciseId: String) = launch { workouts.addSet(sessionId, exerciseId) }
     fun removeSet(setId: String) = launch { workouts.removeSet(setId) }
@@ -62,12 +82,14 @@ class ActiveWorkoutViewModel(
 
     /** [onDone] gets true if the workout was saved, false if it was empty and discarded. */
     fun finish(onDone: (Boolean) -> Unit) = launch {
+        restTimer.skip()
         val saved = workouts.finishWorkout(sessionId)
         if (saved) syncScheduler.syncSoon()
         onDone(saved)
     }
 
     fun discard(onDone: () -> Unit) = launch {
+        restTimer.skip()
         workouts.discardWorkout(sessionId)
         onDone()
     }

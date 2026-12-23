@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.AppPreferences
+import dev.trophy.app.data.AppSettings
 import dev.trophy.app.data.ProfileRepository
 import dev.trophy.app.data.ThemeMode
 import dev.trophy.app.data.WeightUnit
@@ -44,6 +46,7 @@ import dev.trophy.app.sync.SyncOutcome
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncSettings
 import dev.trophy.app.sync.SyncSettingsStore
+import dev.trophy.app.timer.restLabel
 import dev.trophy.app.ui.account.AccountForm
 import dev.trophy.app.ui.account.signInAndSync
 import dev.trophy.app.ui.common.Format
@@ -78,6 +81,10 @@ class SettingsViewModel(
 
     fun setUnit(unit: WeightUnit) {
         viewModelScope.launch { preferences.setUnit(unit) }
+    }
+
+    fun setRestSeconds(seconds: Int) {
+        viewModelScope.launch { preferences.setRestSeconds(seconds) }
     }
 
     val profile = profiles.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -186,6 +193,20 @@ fun SettingsScreen() {
                         onSelect = viewModel::setUnit,
                     )
                     HelpText("Weights are stored in kg, so you can switch at any time without losing precision.")
+                }
+                SettingsSection("Rest timer") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            onClick = { viewModel.setRestSeconds(app.restSeconds - 15) },
+                            enabled = app.restSeconds > AppSettings.MIN_REST_SECONDS,
+                        ) { Text("−15 s") }
+                        Text(restLabel(app.restSeconds * 1000L), style = MaterialTheme.typography.titleLarge)
+                        OutlinedButton(
+                            onClick = { viewModel.setRestSeconds(app.restSeconds + 15) },
+                            enabled = app.restSeconds < AppSettings.MAX_REST_SECONDS,
+                        ) { Text("+15 s") }
+                    }
+                    HelpText("Tap ✓ on a set to start resting. Your phone vibrates and shows a notification when it's time for the next set.")
                 }
             }
 

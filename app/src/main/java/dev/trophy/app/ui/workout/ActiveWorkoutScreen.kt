@@ -1,5 +1,10 @@
 package dev.trophy.app.ui.workout
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MoreVert
@@ -29,10 +36,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,20 +50,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.trophy.app.timer.RestState
+import dev.trophy.app.timer.restLabel
 import dev.trophy.app.ui.common.Format
 import dev.trophy.app.ui.common.LocalWeightUnit
 import dev.trophy.app.ui.common.trophyViewModel
 import dev.trophy.app.ui.exercises.ExercisePickerDialog
 import dev.trophy.app.ui.theme.Gold
 import dev.trophy.shared.RecordKind
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,9 +83,19 @@ fun ActiveWorkoutScreen(
     onOpenExercise: (String) -> Unit,
 ) {
     val viewModel = trophyViewModel(key = "workout-$sessionId") {
-        ActiveWorkoutViewModel(sessionId, it.workoutRepository, it.exerciseRepository, it.syncScheduler)
+        ActiveWorkoutViewModel(
+            sessionId,
+            it.workoutRepository,
+            it.exerciseRepository,
+            it.syncScheduler,
+            it.restTimer,
+            it.appPreferences,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val done by viewModel.done.collectAsStateWithLifecycle()
+    val rest by viewModel.rest.collectAsStateWithLifecycle()
+    val onTick = rememberSetTicker(viewModel::toggleDone)
     val library by viewModel.library.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf(false) }
     var confirmFinish by rememberSaveable { mutableStateOf(false) }
@@ -101,6 +130,9 @@ fun ActiveWorkoutScreen(
                 },
             )
         },
+        bottomBar = {
+            rest?.let { RestBar(it, onAdjust = viewModel::adjustRest, onSkip = viewModel::skipRest, onElapsed = viewModel::restElapsed) }
+        },
     ) { padding ->
         LazyColumn(
             Modifier.padding(padding).fillMaxSize().imePadding(),
@@ -111,7 +143,9 @@ fun ActiveWorkoutScreen(
                 ExerciseCard(
                     block = block,
                     onOpenExercise = { onOpenExercise(block.exerciseId) },
+                    done = done,
                     onUpdate = viewModel::updateSet,
+                    onTick = onTick,
                     onAddSet = { viewModel.addSet(block.exerciseId) },
                     onRemoveSet = viewModel::removeSet,
                     onRemoveExercise = { viewModel.removeExercise(block.exerciseId) },
@@ -174,7 +208,9 @@ fun ActiveWorkoutScreen(
 private fun ExerciseCard(
     block: ExerciseBlock,
     onOpenExercise: () -> Unit,
+    done: Set<String>,
     onUpdate: (String, Double, Int) -> Unit,
+    onTick: (String) -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: (String) -> Unit,
     onRemoveExercise: () -> Unit,
@@ -192,7 +228,13 @@ private fun ExerciseCard(
             }
             ComparisonSummary(block)
             block.sets.forEach { line ->
-                SetRow(line, onUpdate = onUpdate, onRemove = { onRemoveSet(line.row.id) })
+                SetRow(
+                    line,
+                    done = line.row.id in done,
+                    onUpdate = onUpdate,
+                    onTick = { onTick(line.row.id) },
+                    onRemove = { onRemoveSet(line.row.id) },
+                )
             }
             TextButton(onClick = onAddSet) {
                 Icon(Icons.Filled.Add, contentDescription = null)
@@ -235,7 +277,13 @@ private fun ComparisonSummary(block: ExerciseBlock) {
 }
 
 @Composable
-private fun SetRow(line: SetLine, onUpdate: (String, Double, Int) -> Unit, onRemove: () -> Unit) {
+private fun SetRow(
+    line: SetLine,
+    done: Boolean,
+    onUpdate: (String, Double, Int) -> Unit,
+    onTick: () -> Unit,
+    onRemove: () -> Unit,
+) {
     val row = line.row
     val unit = LocalWeightUnit.current
     var weightText by rememberSaveable(row.id, unit) { mutableStateOf(Format.weightInput(row.weightKg, unit)) }
@@ -293,6 +341,19 @@ private fun SetRow(line: SetLine, onUpdate: (String, Double, Int) -> Unit, onRem
         } else {
             Spacer(Modifier.size(28.dp))
         }
+        IconButton(
+            onClick = onTick,
+            colors = if (done) {
+                IconButtonDefaults.filledIconButtonColors()
+            } else {
+                IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+        ) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = if (done) "Set ${line.number} done" else "Mark set ${line.number} done and start rest",
+            )
+        }
         IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Remove set ${line.number}") }
     }
 }
@@ -302,5 +363,64 @@ private fun recordDescription(kinds: Set<RecordKind>): String = "New record: " +
         RecordKind.HEAVIEST -> "heaviest weight"
         RecordKind.E1RM -> "estimated one-rep max"
         RecordKind.VOLUME -> "set volume"
+    }
+}
+
+/**
+ * Ticks a set; the first time, also asks for notification access (Android 13+) so the
+ * "rest over" alert can show when the app is in the background.
+ */
+@Composable
+private fun rememberSetTicker(toggle: (String) -> Unit): (String) -> Unit {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    return { setId ->
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission && !asked) {
+            asked = true
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        toggle(setId)
+    }
+}
+
+/** Bottom bar with the rest countdown and controls; shown only while resting. */
+@Composable
+private fun RestBar(rest: RestState, onAdjust: (Int) -> Unit, onSkip: () -> Unit, onElapsed: () -> Unit) {
+    val now by produceState(System.currentTimeMillis(), rest) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val remaining = rest.remainingMillis(now)
+    LaunchedEffect(remaining == 0L) { if (remaining == 0L) onElapsed() }
+
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, tonalElevation = 3.dp) {
+        Column(Modifier.navigationBarsPadding()) {
+            LinearProgressIndicator(
+                progress = { (remaining.toFloat() / rest.totalMillis).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Rest", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        restLabel(remaining),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                TextButton(onClick = { onAdjust(-15) }) { Text("−15 s") }
+                TextButton(onClick = { onAdjust(15) }) { Text("+15 s") }
+                TextButton(onClick = onSkip) { Text("Skip") }
+            }
+        }
     }
 }

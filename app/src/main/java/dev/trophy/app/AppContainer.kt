@@ -13,6 +13,8 @@ import dev.trophy.app.sync.DataStoreSyncSettingsStore
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncScheduler
 import dev.trophy.app.sync.TrophyApi
+import dev.trophy.app.timer.AndroidRestAlarm
+import dev.trophy.app.timer.RestTimer
 
 /** Manual dependency wiring: one instance of each service for the whole app. */
 class AppContainer(context: Context) {
@@ -35,6 +37,7 @@ class AppContainer(context: Context) {
         clock = clock,
     )
     val syncScheduler = SyncScheduler(appContext)
+    val restTimer = RestTimer(clock, AndroidRestAlarm(appContext))
 
     fun readLibraryJson(): String =
         appContext.assets.open("exercises.json").bufferedReader().use { it.readText() }
