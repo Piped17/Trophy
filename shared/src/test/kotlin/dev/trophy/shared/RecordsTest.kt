@@ -53,4 +53,16 @@ class RecordsTest {
     fun `invalid set beats nothing`() {
         assertTrue(Records.beats(LiftSet(50.0, 0), PersonalRecords()).isEmpty())
     }
+
+    @Test
+    fun `annotate counts earlier sets in the same workout`() {
+        val prior = PersonalRecords(heaviestKg = 100.0, bestE1rmKg = 120.0, bestSetVolumeKg = 800.0)
+        val badges = Records.annotate(
+            listOf(LiftSet(102.5, 3), LiftSet(102.5, 3), LiftSet(105.0, 1)),
+            prior,
+        )
+        assertEquals(setOf(RecordKind.HEAVIEST), badges[0])
+        assertTrue(badges[1].isEmpty(), "repeating a set just set is not a new record")
+        assertEquals(setOf(RecordKind.HEAVIEST), badges[2])
+    }
 }

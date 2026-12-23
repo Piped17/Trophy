@@ -26,7 +26,18 @@ object Records {
     fun setVolume(set: LiftSet): Double = if (set.isValid()) set.weightKg * set.reps else 0.0
 
     fun compute(sets: Iterable<LiftSet>): PersonalRecords =
-        sets.fold(PersonalRecords()) { acc, set -> acc.include(set) }
+        sets.fold(PersonalRecords()) { acc, set -> acc.including(set) }
+
+    /**
+     * For each set in order, which records it beats given [prior] history plus the sets
+     * before it in the same list. Used to badge new PRs during a workout.
+     */
+    fun annotate(sets: List<LiftSet>, prior: PersonalRecords): List<Set<RecordKind>> {
+        var running = prior
+        return sets.map { set ->
+            beats(set, running).also { running = running.including(set) }
+        }
+    }
 
     /** Which records [set] would beat. Ties are not records. */
     fun beats(set: LiftSet, records: PersonalRecords): Set<RecordKind> {
@@ -40,7 +51,7 @@ object Records {
 
     private fun LiftSet.isValid() = reps > 0 && weightKg > 0.0
 
-    private fun PersonalRecords.include(set: LiftSet): PersonalRecords {
+    private fun PersonalRecords.including(set: LiftSet): PersonalRecords {
         if (!set.isValid()) return this
         return PersonalRecords(
             heaviestKg = maxOf(heaviestKg, set.weightKg),

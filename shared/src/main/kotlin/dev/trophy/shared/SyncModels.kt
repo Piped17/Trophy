@@ -71,6 +71,8 @@ data class SetDto(
     val id: String,
     val sessionId: String,
     val exerciseId: String,
+    /** Position of the exercise within its session. */
+    val exerciseOrder: Int,
     val setIndex: Int,
     val weightKg: Double,
     val reps: Int,
