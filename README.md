@@ -3,7 +3,8 @@
 A simple strength-training tracker.
 
 - **Android app** (`app/`): plan workouts from a library of about 60 exercises or your own custom ones, log weight × reps,
-  and see last session's numbers and your personal records next to every set. Data lives on the phone (Room).
+  and see last session's numbers and your personal records next to every set. Tick a set to start a rest timer
+  that buzzes when it's time for the next one. kg or lb, dark or light theme. Data lives on the phone (Room).
 - **Server + web dashboard** (`server/`): the app can push its data to your own Trophy server and you can
   view your statistics in a browser.
 - **Shared** (`shared/`): the sync format and personal-record math used by both.
@@ -59,8 +60,29 @@ The schema is created and migrated automatically on start (Flyway).
    **Skip for now** keeps the app fully offline.
 3. Open the server address in a browser and sign in with the same account.
 
-**Physical phone:** the app only allows plain HTTP to the emulator host and localhost, so for a real phone,
-serve Trophy over HTTPS (for example behind Caddy or nginx with a certificate) and enter the `https://` address.
+**Physical phone:** the app only allows plain HTTP to the emulator host and localhost, so a real phone needs an
+`https://` address. The easiest way is Tailscale (below). Caddy or nginx with a certificate also works.
+
+### HTTPS with Tailscale
+
+[Tailscale](https://tailscale.com) gives the PC running the server a private HTTPS address that only your own devices
+can reach. Nothing is opened to the internet, and you don't need a domain or port forwarding.
+
+1. Install Tailscale on the PC that runs the server and on your phone, and sign in to both with the same account.
+2. In the Tailscale admin console, open **DNS** and make sure **MagicDNS** and **HTTPS Certificates** are enabled.
+3. Start the Trophy server as usual (it listens on port 8080), then on the same PC run:
+
+   ```sh
+   tailscale serve --bg 8080
+   ```
+
+   It prints an address like `https://my-pc.tail1234.ts.net`. The first request can take a few seconds while the
+   certificate is issued.
+4. In the app, go to **Settings → Sync server**, enter that address, save, and sign in. Open the same address in a
+   browser on any of your Tailscale devices to see the dashboard.
+
+`tailscale serve status` shows what is being served and `tailscale serve reset` stops it. Don't use
+`tailscale funnel` for this: that publishes the server to the whole internet.
 
 **Behind a reverse proxy:** sign-in attempts are limited to 10 per minute per client IP. Behind a proxy every
 request appears to come from the proxy, so the limit applies to all users together. That's fine for one person.
@@ -76,7 +98,10 @@ For more users, forwarded-header support needs to be added for your trusted prox
 - A set with 0 reps is a placeholder. Placeholders are dropped when you finish a workout.
 - Personal records per exercise: the heaviest weight, the best estimated 1RM (Epley: `weight × (1 + reps / 30)`)
   and the best single-set volume. A set that beats any of them gets a trophy badge.
-- Weights are in kg.
+- Weights are stored and synced in kg. The app and the dashboard each have their own kg/lb setting, which
+  only changes what is shown and typed.
+- The rest timer's end is an exact alarm (`USE_EXACT_ALARM`), so the alert is on time even when the app is in
+  the background. Without notification access it still vibrates.
 
 ## Third-party code
 

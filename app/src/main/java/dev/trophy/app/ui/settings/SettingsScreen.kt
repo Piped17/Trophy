@@ -212,6 +212,10 @@ fun SettingsScreen() {
 
             SettingsSection("Sync server") {
                 HelpText("Sync sends your workouts to your own Trophy server so you can see your stats on the web.")
+                HelpText(
+                    "On a real phone the address must start with https://. Tailscale is an easy way to get one " +
+                        "for a server on your PC: see \"HTTPS with Tailscale\" in the README.",
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = serverUrl.orEmpty(),
