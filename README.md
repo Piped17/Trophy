@@ -1,0 +1,76 @@
+# Trophy
+
+A simple strength-training tracker.
+
+- **Android app** (`app/`): plan workouts from a library of about 60 exercises or your own custom ones, log weight × reps,
+  and see last session's numbers and your personal records next to every set. Data lives on the phone (Room).
+- **Server + web dashboard** (`server/`): the app can push its data to your own Trophy server and you can
+  view your statistics in a browser.
+- **Shared** (`shared/`): the sync format and personal-record math used by both.
+
+## Requirements
+
+- JDK 17 or newer
+- Android SDK with platform 36 (Android Studio installs it). Point `local.properties` at it:
+  `sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk`
+- To run the server for real: Docker, or any PostgreSQL 14+
+
+## Build and test
+
+```sh
+./gradlew :shared:test :server:test :app:testDebugUnitTest   # all tests
+./gradlew :app:assembleDebug                                 # APK → app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:lintDebug
+```
+
+Install on an emulator or a phone with USB debugging: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+## Run the server
+
+**Quick local try (no database needed):** `./gradlew :server:run -Pdev`. This uses an H2 file database in
+`server/build/dev-db` and a fixed development secret. Open http://localhost:8080.
+
+**With Postgres (Docker):**
+
+```sh
+cp .env.example .env        # then set POSTGRES_PASSWORD and a long random JWT_SECRET
+./gradlew :server:buildFatJar
+docker compose up -d --build
+```
+
+**Without Docker:** build the jar, then run `java -jar server/build/libs/trophy-server.jar` with these environment
+variables set:
+
+| Variable | Example |
+|---|---|
+| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/trophy` |
+| `DATABASE_USER` / `DATABASE_PASSWORD` | your Postgres credentials |
+| `JWT_SECRET` | at least 32 random characters |
+| `PORT` | `8080` (default) |
+
+The schema is created and migrated automatically on start (Flyway).
+
+## Connect the app
+
+1. In the app, open **Settings → Sync server**. The default `http://10.0.2.2:8080` reaches a server on your PC
+   from the Android emulator.
+2. Enter an email and a password (8+ characters) and tap **Create account**. The app pushes your history straight away,
+   then syncs in the background every few hours and after each finished workout. **Sync now** forces it.
+3. Open the server address in a browser and sign in with the same account.
+
+**Physical phone:** the app only allows plain HTTP to the emulator host and localhost, so for a real phone,
+serve Trophy over HTTPS (for example behind Caddy or nginx with a certificate) and enter the `https://` address.
+
+## How it works
+
+- The phone is the source of truth. Every row has a UUID, an `updatedAt` and a soft-delete flag.
+  Sync sends rows changed since the last successful push, and the server upserts them per user.
+  Resending a batch changes nothing.
+- A set with 0 reps is a placeholder. Placeholders are dropped when you finish a workout.
+- Personal records per exercise: the heaviest weight, the best estimated 1RM (Epley: `weight × (1 + reps / 30)`)
+  and the best single-set volume. A set that beats any of them gets a trophy badge.
+- Weights are in kg.
+
+## Third-party code
+
+Chart.js 4.6.3 (MIT) is vendored in `server/src/main/resources/static/vendor/` with its license.

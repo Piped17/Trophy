@@ -1,0 +1,38 @@
+# Trophy server + Postgres. Values come from .env (copy .env.example; never commit .env).
+#   ./gradlew :server:buildFatJar
+#   docker compose up -d --build
+# Put a TLS-terminating reverse proxy in front before exposing it beyond your machine:
+# the Android app only allows plain HTTP to the emulator host and localhost.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trophy
+      POSTGRES_USER: trophy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - trophy-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trophy -d trophy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/trophy
+      DATABASE_USER: trophy
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  trophy-db:
