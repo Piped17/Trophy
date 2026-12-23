@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import dev.trophy.app.data.OnboardingStore
+import dev.trophy.app.data.AppPreferences
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncSettingsStore
 import dev.trophy.app.ui.account.AccountForm
@@ -86,7 +86,7 @@ fun NicknameStep(onDone: (String) -> Unit) {
 class AccountStepViewModel(
     private val sync: SyncRepository,
     settings: SyncSettingsStore,
-    private val onboarding: OnboardingStore,
+    private val preferences: AppPreferences,
 ) : ViewModel() {
     val savedServerUrl = settings.settings.map { it.serverUrl }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -113,7 +113,7 @@ class AccountStepViewModel(
                 _message.value = result.message
                 // Signing in leaves onboarding by itself; marking it done means signing out later
                 // doesn't bring this screen back.
-                if (result.signedIn) onboarding.markDone()
+                if (result.signedIn) preferences.markOnboardingDone()
             } finally {
                 _busy.value = false
             }
@@ -121,14 +121,14 @@ class AccountStepViewModel(
     }
 
     fun skip() {
-        viewModelScope.launch { onboarding.markDone() }
+        viewModelScope.launch { preferences.markOnboardingDone() }
     }
 }
 
 /** Step 2: optional sync account. Skipping keeps Trophy fully offline. */
 @Composable
 fun AccountStep() {
-    val viewModel = trophyViewModel { AccountStepViewModel(it.syncRepository, it.syncSettings, it.onboardingStore) }
+    val viewModel = trophyViewModel { AccountStepViewModel(it.syncRepository, it.syncSettings, it.appPreferences) }
     val savedUrl by viewModel.savedServerUrl.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()

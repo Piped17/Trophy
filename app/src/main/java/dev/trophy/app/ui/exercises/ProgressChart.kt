@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.trophy.app.data.ProgressPoint
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.theme.LocalDarkTheme
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -78,7 +78,7 @@ private val DarkChart = ChartColors(
  */
 @Composable
 fun ProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modifier) {
-    val colors = if (isSystemInDarkTheme()) DarkChart else LightChart
+    val colors = if (LocalDarkTheme.current) DarkChart else LightChart
     val measurer = rememberTextMeasurer()
     val surface = MaterialTheme.colorScheme.background
     var selected by remember(points) { mutableStateOf(points.lastIndex) }

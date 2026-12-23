@@ -1,5 +1,7 @@
 package dev.trophy.app.ui.common
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.trophy.app.data.WeightUnit
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -7,6 +9,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+/** The unit the user chose for showing and entering weights. Storage is always kg. */
+val LocalWeightUnit = staticCompositionLocalOf { WeightUnit.KG }
 
 object Format {
     private val weightFormat = DecimalFormat("#,##0.##", DecimalFormatSymbols(Locale.getDefault()))

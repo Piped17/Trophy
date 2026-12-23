@@ -1,10 +1,11 @@
 package dev.trophy.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 val Gold = Color(0xFFC08A1E)
@@ -25,6 +26,13 @@ private val LightColors = lightColorScheme(
     onSurface = Ink,
     surfaceVariant = Color(0xFFEEE1CF),
     onSurfaceVariant = Color(0xFF4E4639),
+    // Card backgrounds: a clear step up from the page so boxed choices stand out.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF6EFE4),
+    surfaceContainer = Color(0xFFF1E8DB),
+    surfaceContainerHigh = Color(0xFFEBE1D2),
+    surfaceContainerHighest = Color(0xFFE5DAC9),
+    outlineVariant = Color(0xFFD5C7B3),
 )
 
 private val DarkColors = darkColorScheme(
@@ -40,9 +48,20 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFEAE1D9),
     surfaceVariant = Color(0xFF4E4639),
     onSurfaceVariant = Color(0xFFD1C5B4),
+    surfaceContainerLowest = Color(0xFF15120E),
+    surfaceContainerLow = Color(0xFF27221C),
+    surfaceContainer = Color(0xFF2C2620),
+    surfaceContainerHigh = Color(0xFF332D26),
+    surfaceContainerHighest = Color(0xFF3B342C),
+    outlineVariant = Color(0xFF4E4639),
 )
 
+/** Whether the app is showing its dark theme (chosen in Settings, not the system setting). */
+val LocalDarkTheme = staticCompositionLocalOf { true }
+
 @Composable
-fun TrophyTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+fun TrophyTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
+        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+    }
 }

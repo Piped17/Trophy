@@ -1,5 +1,0 @@
-<resources>
-    <style name="Theme.Trophy" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/trophy_ink</item>
-    </style>
-</resources>

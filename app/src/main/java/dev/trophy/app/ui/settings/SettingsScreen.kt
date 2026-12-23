@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,6 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import dev.trophy.app.data.AppPreferences
 import dev.trophy.app.data.ProfileRepository
+import dev.trophy.app.data.ThemeMode
 import dev.trophy.app.sync.SyncOutcome
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncSettings
@@ -60,7 +66,14 @@ class SettingsViewModel(
     private val profiles: ProfileRepository,
     private val settingsStore: SyncSettingsStore,
     private val sync: SyncRepository,
+    private val preferences: AppPreferences,
 ) : ViewModel() {
+    val appSettings = preferences.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setTheme(theme: ThemeMode) {
+        viewModelScope.launch { preferences.setTheme(theme) }
+    }
+
     val profile = profiles.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val settings = settingsStore.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -120,9 +133,10 @@ class SettingsViewModel(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
-    val viewModel = trophyViewModel { SettingsViewModel(it.profileRepository, it.syncSettings, it.syncRepository) }
+    val viewModel = trophyViewModel { SettingsViewModel(it.profileRepository, it.syncSettings, it.syncRepository, it.appPreferences) }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
 
@@ -147,6 +161,16 @@ fun SettingsScreen() {
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { viewModel.saveNickname(nickname.orEmpty()) }, enabled = !busy) { Text("Save") }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            SectionHeader("Appearance")
+            appSettings?.let { app ->
+                ChoiceRow(
+                    options = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light"),
+                    selected = app.theme,
+                    onSelect = viewModel::setTheme,
+                )
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
@@ -215,5 +239,20 @@ private fun SignedInSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** A row of mutually exclusive choices, such as Dark / Light. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(label) }
+        }
     }
 }

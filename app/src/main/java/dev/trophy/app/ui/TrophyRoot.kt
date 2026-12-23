@@ -30,7 +30,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import dev.trophy.app.data.OnboardingStore
+import dev.trophy.app.data.AppPreferences
 import dev.trophy.app.data.ProfileRepository
 import dev.trophy.app.sync.SyncSettingsStore
 import dev.trophy.app.ui.common.trophyViewModel
@@ -62,10 +62,10 @@ internal fun rootState(hasProfile: Boolean, onboardingDone: Boolean, signedIn: B
 class RootViewModel(
     private val profiles: ProfileRepository,
     settings: SyncSettingsStore,
-    onboarding: OnboardingStore,
+    preferences: AppPreferences,
 ) : ViewModel() {
-    internal val state = combine(profiles.observe(), onboarding.done, settings.settings) { profile, done, sync ->
-        rootState(hasProfile = profile != null, onboardingDone = done, signedIn = sync.signedIn)
+    internal val state = combine(profiles.observe(), preferences.settings, settings.settings) { profile, app, sync ->
+        rootState(hasProfile = profile != null, onboardingDone = app.onboardingDone, signedIn = sync.signedIn)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RootState.Loading)
 
     fun saveNickname(nickname: String) {
@@ -75,7 +75,7 @@ class RootViewModel(
 
 @Composable
 fun TrophyRoot() {
-    val viewModel = trophyViewModel { RootViewModel(it.profileRepository, it.syncSettings, it.onboardingStore) }
+    val viewModel = trophyViewModel { RootViewModel(it.profileRepository, it.syncSettings, it.appPreferences) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (state) {
         RootState.Loading -> Box(Modifier.fillMaxSize())

@@ -1,5 +1,6 @@
 <resources>
-    <style name="Theme.Trophy" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/trophy_background</item>
+    <!-- Dark is the app's default theme; a light choice in Settings applies once Compose starts. -->
+    <style name="Theme.Trophy" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/trophy_ink</item>
     </style>
 </resources>

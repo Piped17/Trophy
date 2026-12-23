@@ -2,7 +2,10 @@ package dev.trophy.app.ui
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.trophy.app.data.DataStoreOnboardingStore
+import dev.trophy.app.data.AppSettings
+import dev.trophy.app.data.DataStoreAppPreferences
+import dev.trophy.app.data.ThemeMode
+import dev.trophy.app.data.WeightUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,12 +33,24 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun `onboarding flag starts unset and is remembered`() = runTest {
-        val store = DataStoreOnboardingStore(ApplicationProvider.getApplicationContext())
-        assertFalse(store.done.first())
+    fun `preferences default to dark, kg, 90 s rest, onboarding not done`() = runTest {
+        val store = DataStoreAppPreferences(ApplicationProvider.getApplicationContext())
+        assertEquals(AppSettings(ThemeMode.DARK, WeightUnit.KG, 90, onboardingDone = false), store.current())
+    }
 
-        store.markDone()
+    @Test
+    fun `preferences are remembered and rest time is clamped`() = runTest {
+        val store = DataStoreAppPreferences(ApplicationProvider.getApplicationContext())
+        store.markOnboardingDone()
+        store.setTheme(ThemeMode.LIGHT)
+        store.setUnit(WeightUnit.LB)
+        store.setRestSeconds(5)
 
-        assertTrue(store.done.first())
+        val settings = store.settings.first()
+        assertTrue(settings.onboardingDone)
+        assertEquals(ThemeMode.LIGHT, settings.theme)
+        assertEquals(WeightUnit.LB, settings.unit)
+        assertEquals(AppSettings.MIN_REST_SECONDS, settings.restSeconds)
+        assertFalse(AppSettings().onboardingDone)
     }
 }
