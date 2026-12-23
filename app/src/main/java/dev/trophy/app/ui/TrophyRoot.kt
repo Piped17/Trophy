@@ -30,29 +30,43 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import dev.trophy.app.data.OnboardingStore
 import dev.trophy.app.data.ProfileRepository
+import dev.trophy.app.sync.SyncSettingsStore
 import dev.trophy.app.ui.common.trophyViewModel
 import dev.trophy.app.ui.exercises.ExerciseDetailScreen
 import dev.trophy.app.ui.exercises.ExercisesScreen
 import dev.trophy.app.ui.history.HistoryScreen
 import dev.trophy.app.ui.history.SessionDetailScreen
 import dev.trophy.app.ui.home.HomeScreen
-import dev.trophy.app.ui.onboarding.OnboardingScreen
+import dev.trophy.app.ui.onboarding.AccountStep
+import dev.trophy.app.ui.onboarding.NicknameStep
 import dev.trophy.app.ui.schedule.ScheduleScreen
 import dev.trophy.app.ui.schedule.TemplateEditorScreen
 import dev.trophy.app.ui.settings.SettingsScreen
 import dev.trophy.app.ui.workout.ActiveWorkoutScreen
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-internal enum class RootState { Loading, NeedsOnboarding, Ready }
+internal enum class RootState { Loading, NeedsNickname, NeedsAccount, Ready }
 
-class RootViewModel(private val profiles: ProfileRepository) : ViewModel() {
-    internal val state = profiles.observe()
-        .map { if (it == null) RootState.NeedsOnboarding else RootState.Ready }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RootState.Loading)
+/** First run: nickname, then the optional account step, unless already signed in or skipped. */
+internal fun rootState(hasProfile: Boolean, onboardingDone: Boolean, signedIn: Boolean): RootState = when {
+    !hasProfile -> RootState.NeedsNickname
+    !onboardingDone && !signedIn -> RootState.NeedsAccount
+    else -> RootState.Ready
+}
+
+class RootViewModel(
+    private val profiles: ProfileRepository,
+    settings: SyncSettingsStore,
+    onboarding: OnboardingStore,
+) : ViewModel() {
+    internal val state = combine(profiles.observe(), onboarding.done, settings.settings) { profile, done, sync ->
+        rootState(hasProfile = profile != null, onboardingDone = done, signedIn = sync.signedIn)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RootState.Loading)
 
     fun saveNickname(nickname: String) {
         viewModelScope.launch { profiles.setNickname(nickname) }
@@ -61,11 +75,12 @@ class RootViewModel(private val profiles: ProfileRepository) : ViewModel() {
 
 @Composable
 fun TrophyRoot() {
-    val viewModel = trophyViewModel { RootViewModel(it.profileRepository) }
+    val viewModel = trophyViewModel { RootViewModel(it.profileRepository, it.syncSettings, it.onboardingStore) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (state) {
         RootState.Loading -> Box(Modifier.fillMaxSize())
-        RootState.NeedsOnboarding -> OnboardingScreen(onDone = viewModel::saveNickname)
+        RootState.NeedsNickname -> NicknameStep(onDone = viewModel::saveNickname)
+        RootState.NeedsAccount -> AccountStep()
         RootState.Ready -> TrophyNavigation()
     }
 }

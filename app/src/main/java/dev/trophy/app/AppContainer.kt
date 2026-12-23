@@ -2,6 +2,7 @@ package dev.trophy.app
 
 import android.content.Context
 import dev.trophy.app.data.Clock
+import dev.trophy.app.data.DataStoreOnboardingStore
 import dev.trophy.app.data.ExerciseRepository
 import dev.trophy.app.data.IdGenerator
 import dev.trophy.app.data.ProfileRepository
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
     val scheduleRepository = ScheduleRepository(database, clock, ids)
     val workoutRepository = WorkoutRepository(database, clock, ids)
     val syncSettings = DataStoreSyncSettingsStore(appContext)
+    val onboardingStore = DataStoreOnboardingStore(appContext)
     val syncRepository = SyncRepository(
         db = database,
         profile = profileRepository,

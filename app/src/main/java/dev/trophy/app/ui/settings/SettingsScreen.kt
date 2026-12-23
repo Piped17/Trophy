@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,17 +26,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.ProfileRepository
-import dev.trophy.app.sync.AuthOutcome
 import dev.trophy.app.sync.SyncOutcome
 import dev.trophy.app.sync.SyncRepository
 import dev.trophy.app.sync.SyncSettings
 import dev.trophy.app.sync.SyncSettingsStore
+import dev.trophy.app.ui.account.AccountForm
+import dev.trophy.app.ui.account.signInAndSync
 import dev.trophy.app.ui.common.Format
 import dev.trophy.app.ui.common.SectionHeader
 import dev.trophy.app.ui.common.trophyViewModel
@@ -86,9 +85,9 @@ class SettingsViewModel(
         }
     }
 
-    fun register(email: String, password: String) = perform { authMessage(sync.register(email, password)) }
+    fun register(email: String, password: String) = perform { signInAndSync(sync, email, password, register = true).message }
 
-    fun login(email: String, password: String) = perform { authMessage(sync.login(email, password)) }
+    fun login(email: String, password: String) = perform { signInAndSync(sync, email, password, register = false).message }
 
     fun signOut() = perform {
         sync.signOut()
@@ -102,15 +101,6 @@ class SettingsViewModel(
             SyncOutcome.SessionExpired -> "Your session expired. Sign in again."
             is SyncOutcome.Failed -> outcome.message
         }
-    }
-
-    private suspend fun authMessage(outcome: AuthOutcome): String = when (outcome) {
-        AuthOutcome.SignedIn -> when (val result = sync.sync()) {
-            is SyncOutcome.Synced -> "Signed in and synced ${result.rows} changes"
-            is SyncOutcome.Failed -> "Signed in, but sync failed: ${result.message}"
-            else -> "Signed in"
-        }
-        is AuthOutcome.Failed -> outcome.message
     }
 
     /** Runs one action at a time and shows its result message. */
@@ -138,8 +128,6 @@ fun SettingsScreen() {
 
     var nickname by rememberSaveable { mutableStateOf<String?>(null) }
     var serverUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(profile?.nickname) { if (nickname == null) profile?.let { nickname = it.nickname } }
     LaunchedEffect(settings?.serverUrl) { if (serverUrl == null) settings?.let { serverUrl = it.serverUrl } }
@@ -188,32 +176,12 @@ fun SettingsScreen() {
             if (current?.signedIn == true) {
                 SignedInSection(profile?.email, current, busy, onSync = viewModel::syncNow, onSignOut = viewModel::signOut)
             } else {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it.trim() },
-                        label = { Text("Email") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password (8+ characters)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    val ready = !busy && email.isNotBlank() && password.length >= 8
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { viewModel.login(email, password) }, enabled = ready) { Text("Sign in") }
-                        OutlinedButton(onClick = { viewModel.register(email, password) }, enabled = ready) {
-                            Text("Create account")
-                        }
-                    }
-                }
+                AccountForm(
+                    busy = busy,
+                    onSignIn = viewModel::login,
+                    onRegister = viewModel::register,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             message?.let {

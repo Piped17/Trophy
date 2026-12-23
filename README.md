@@ -52,10 +52,11 @@ The schema is created and migrated automatically on start (Flyway).
 
 ## Connect the app
 
-1. In the app, open **Settings → Sync server**. The default `http://10.0.2.2:8080` reaches a server on your PC
-   from the Android emulator.
+1. On first launch, after choosing a nickname, the app asks you to set up sync. You can also do it later in
+   **Settings → Sync server**. The default `http://10.0.2.2:8080` reaches a server on your PC from the Android emulator.
 2. Enter an email and a password (8+ characters) and tap **Create account**. The app pushes your history straight away,
-   then syncs in the background every few hours and after each finished workout. **Sync now** forces it.
+   then syncs in the background every few hours and after each finished workout. **Sync now** in Settings forces it.
+   **Skip for now** keeps the app fully offline.
 3. Open the server address in a browser and sign in with the same account.
 
 **Physical phone:** the app only allows plain HTTP to the emulator host and localhost, so for a real phone,
