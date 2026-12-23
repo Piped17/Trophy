@@ -1,6 +1,5 @@
 package dev.trophy.app.ui.schedule
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,7 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -23,12 +22,13 @@ import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.ScheduleRepository
 import dev.trophy.app.data.Weekdays
 import dev.trophy.app.ui.common.EmptyState
+import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.trophyViewModel
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.format.TextStyle
-import java.util.Locale
 
 class ScheduleViewModel(private val schedule: ScheduleRepository) : ViewModel() {
     val templates = schedule.observeTemplates()
@@ -72,10 +72,10 @@ fun ScheduleScreen(onOpenTemplate: (String) -> Unit) {
                 }
             }
             items(templates, key = { it.id }) { template ->
-                ListItem(
-                    headlineContent = { Text(template.name) },
+                ListCard(
+                    headlineContent = { Text(template.name, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(weekdayLabel(template.scheduledDays)) },
-                    modifier = Modifier.clickable { onOpenTemplate(template.id) },
+                    onClick = { onOpenTemplate(template.id) },
                 )
             }
         }

@@ -15,7 +15,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -37,13 +36,14 @@ import dev.trophy.app.data.db.SessionSummary
 import dev.trophy.app.data.db.TemplateEntity
 import dev.trophy.app.ui.common.EmptyState
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.SectionHeader
 import dev.trophy.app.ui.common.trophyViewModel
+import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 data class HomeState(
     val nickname: String = "",
@@ -130,12 +130,12 @@ fun HomeScreen(onOpenWorkout: (String) -> Unit, onOpenSession: (String) -> Unit)
                 item { EmptyState("No workouts yet", "Finished workouts show up here.") }
             }
             items(state.recent, key = { "recent-${it.id}" }) { session ->
-                ListItem(
+                ListCard(
                     headlineContent = { Text(session.name) },
                     supportingContent = {
                         Text("${Format.date(session.startedAt)} · ${session.setCount} sets · ${Format.volume(session.volumeKg)}")
                     },
-                    modifier = Modifier.clickable { onOpenSession(session.id) },
+                    onClick = { onOpenSession(session.id) },
                 )
             }
         }
@@ -145,8 +145,9 @@ fun HomeScreen(onOpenWorkout: (String) -> Unit, onOpenSession: (String) -> Unit)
 @Composable
 private fun TemplateCard(template: TemplateEntity, highlighted: Boolean, onStart: () -> Unit) {
     val days = Weekdays.days(template.scheduledDays)
-    ListItem(
-        headlineContent = { Text(template.name, style = if (highlighted) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge) },
+    ListCard(
+        highlighted = highlighted,
+        headlineContent = { Text(template.name, style = MaterialTheme.typography.titleMedium) },
         supportingContent = if (days.isEmpty()) null else {
             { Text(days.joinToString(" ") { it.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }) }
         },

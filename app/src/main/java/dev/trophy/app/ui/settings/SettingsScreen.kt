@@ -2,6 +2,7 @@ package dev.trophy.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,7 +46,6 @@ import dev.trophy.app.sync.SyncSettingsStore
 import dev.trophy.app.ui.account.AccountForm
 import dev.trophy.app.ui.account.signInAndSync
 import dev.trophy.app.ui.common.Format
-import dev.trophy.app.ui.common.SectionHeader
 import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -148,71 +149,80 @@ fun SettingsScreen() {
 
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SectionHeader("Profile")
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = nickname.orEmpty(),
-                    onValueChange = { nickname = it.take(40) },
-                    label = { Text("Nickname") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { viewModel.saveNickname(nickname.orEmpty()) }, enabled = !busy) { Text("Save") }
+            SettingsSection("Profile") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nickname.orEmpty(),
+                        onValueChange = { nickname = it.take(40) },
+                        label = { Text("Nickname") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { viewModel.saveNickname(nickname.orEmpty()) }, enabled = !busy) { Text("Save") }
+                }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-            SectionHeader("Appearance")
             appSettings?.let { app ->
-                ChoiceRow(
-                    options = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light"),
-                    selected = app.theme,
-                    onSelect = viewModel::setTheme,
-                )
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-            SectionHeader("Sync server")
-            Text(
-                "Sync sends your workouts to your own Trophy server so you can see your stats on the web.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = serverUrl.orEmpty(),
-                    onValueChange = { serverUrl = it },
-                    label = { Text("Server address") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { viewModel.saveServerUrl(serverUrl.orEmpty()) },
-                    enabled = !busy && serverUrl != settings?.serverUrl,
-                ) { Text("Save") }
+                SettingsSection("Appearance") {
+                    ChoiceRow(
+                        options = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light"),
+                        selected = app.theme,
+                        onSelect = viewModel::setTheme,
+                    )
+                }
             }
 
-            val current = settings
-            if (current?.signedIn == true) {
-                SignedInSection(profile?.email, current, busy, onSync = viewModel::syncNow, onSignOut = viewModel::signOut)
-            } else {
-                AccountForm(
-                    busy = busy,
-                    onSignIn = viewModel::login,
-                    onRegister = viewModel::register,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+            SettingsSection("Sync server") {
+                HelpText("Sync sends your workouts to your own Trophy server so you can see your stats on the web.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = serverUrl.orEmpty(),
+                        onValueChange = { serverUrl = it },
+                        label = { Text("Server address") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { viewModel.saveServerUrl(serverUrl.orEmpty()) },
+                        enabled = !busy && serverUrl != settings?.serverUrl,
+                    ) { Text("Save") }
+                }
+
+                val current = settings
+                if (current?.signedIn == true) {
+                    SignedInSection(profile?.email, current, busy, onSync = viewModel::syncNow, onSignOut = viewModel::signOut)
+                } else {
+                    AccountForm(busy = busy, onSignIn = viewModel::login, onRegister = viewModel::register)
+                }
             }
 
-            message?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            }
+            message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }
     }
+}
+
+/** A titled group of settings in a rounded box. */
+@Composable
+private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HelpText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -223,22 +233,16 @@ private fun SignedInSection(
     onSync: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Signed in as ${email ?: "unknown"}")
-        Text(
+        HelpText(
             if (settings.lastSyncedAt == SyncSettings.NEVER_SYNCED) "Not synced yet" else "Last synced ${Format.dateTime(settings.lastSyncedAt)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onSync, enabled = !busy) { Text(if (busy) "Syncing…" else "Sync now") }
             OutlinedButton(onClick = onSignOut, enabled = !busy) { Text("Sign out") }
         }
-        Text(
-            "Open ${settings.serverUrl} in a browser and sign in with the same account to see your stats.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        HelpText("Open ${settings.serverUrl} in a browser and sign in with the same account to see your stats.")
     }
 }
 
@@ -246,7 +250,7 @@ private fun SignedInSection(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
                 selected = value == selected,

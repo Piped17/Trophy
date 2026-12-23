@@ -1,6 +1,9 @@
 package dev.trophy.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -56,12 +59,14 @@ private val DarkColors = darkColorScheme(
     outlineVariant = Color(0xFF4E4639),
 )
 
+private val TrophyShapes = Shapes(medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp))
+
 /** Whether the app is showing its dark theme (chosen in Settings, not the system setting). */
 val LocalDarkTheme = staticCompositionLocalOf { true }
 
 @Composable
 fun TrophyTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDarkTheme provides darkTheme) {
-        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, shapes = TrophyShapes, content = content)
     }
 }

@@ -1,12 +1,10 @@
 package dev.trophy.app.ui.history
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -19,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.WorkoutRepository
 import dev.trophy.app.ui.common.EmptyState
 import dev.trophy.app.ui.common.Format
+import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -40,7 +39,7 @@ fun HistoryScreen(onOpenSession: (String) -> Unit) {
                 item { EmptyState("No workouts yet", "Finish a workout and it will appear here.") }
             }
             items(sessions, key = { it.id }) { session ->
-                ListItem(
+                ListCard(
                     headlineContent = { Text(session.name) },
                     overlineContent = { Text(Format.dateTime(session.startedAt)) },
                     supportingContent = {
@@ -48,7 +47,7 @@ fun HistoryScreen(onOpenSession: (String) -> Unit) {
                             "${session.exerciseCount} exercises · ${session.setCount} sets · ${Format.volume(session.volumeKg)}",
                         )
                     },
-                    modifier = Modifier.clickable { onOpenSession(session.id) },
+                    onClick = { onOpenSession(session.id) },
                 )
             }
         }

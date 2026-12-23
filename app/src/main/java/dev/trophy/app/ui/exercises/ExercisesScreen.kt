@@ -1,6 +1,5 @@
 package dev.trophy.app.ui.exercises
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -38,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.trophy.app.data.ExerciseCatalog
 import dev.trophy.app.data.ExerciseRepository
+import dev.trophy.app.ui.common.ListCard
 import dev.trophy.app.ui.common.trophyViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,12 +100,12 @@ fun ExercisesScreen(onOpenExercise: (String) -> Unit) {
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.id }) { exercise ->
-                    ListItem(
+                    ListCard(
                         headlineContent = { Text(exercise.name) },
                         supportingContent = {
                             Text(exerciseSubtitle(exercise) + if (exercise.archived) " · Hidden" else "")
                         },
-                        modifier = Modifier.clickable { onOpenExercise(exercise.id) },
+                        onClick = { onOpenExercise(exercise.id) },
                     )
                 }
             }

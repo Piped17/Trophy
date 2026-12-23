@@ -1,6 +1,5 @@
 package dev.trophy.app.ui.exercises
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -40,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.trophy.app.data.ExerciseCatalog
 import dev.trophy.app.data.db.ExerciseEntity
+import dev.trophy.app.ui.common.ListCard
 
 /** Filters exercises by a search text and an optional muscle group. */
 fun filterExercises(all: List<ExerciseEntity>, query: String, muscleGroup: String?): List<ExerciseEntity> {
@@ -116,10 +116,10 @@ fun ExercisePickerDialog(
                         }
                     }
                     items(shown, key = { it.id }) { exercise ->
-                        ListItem(
+                        ListCard(
                             headlineContent = { Text(exercise.name) },
                             supportingContent = { Text(exerciseSubtitle(exercise)) },
-                            modifier = Modifier.clickable { onPick(exercise.id) },
+                            onClick = { onPick(exercise.id) },
                         )
                     }
                 }
