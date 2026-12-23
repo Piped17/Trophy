@@ -4,8 +4,92 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trophy</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/vendor/chart.umd.min.js" defer></script>
+  <script src="/app.js" type="module"></script>
 </head>
 <body>
-  <p>Dashboard coming soon.</p>
+<div class="viz-root">
+
+  <main id="login-view" class="login" hidden>
+    <h1>Trophy</h1>
+    <p class="muted">Sign in with the account you use in the Trophy app.</p>
+    <form id="login-form" class="card stack">
+      <label>Email <input id="login-email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="login-password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <div id="dashboard-view" hidden>
+    <header class="topbar">
+      <h1>Trophy</h1>
+      <span id="nickname" class="muted"></span>
+      <button id="sign-out" class="ghost" type="button">Sign out</button>
+    </header>
+
+    <main class="dashboard">
+      <section class="tiles" aria-label="Totals">
+        <div class="tile"><span class="tile-label">Workouts this month</span><span id="kpi-month" class="tile-value">–</span></div>
+        <div class="tile"><span class="tile-label">Week streak</span><span id="kpi-streak" class="tile-value">–</span></div>
+        <div class="tile"><span class="tile-label">All workouts</span><span id="kpi-total" class="tile-value">–</span></div>
+        <div class="tile"><span class="tile-label">Total volume</span><span id="kpi-volume" class="tile-value">–</span></div>
+      </section>
+
+      <p id="empty-note" class="card muted" hidden>
+        No workouts synced yet. Finish a workout in the app and press “Sync now” in Settings.
+      </p>
+
+      <section class="grid-2">
+        <figure class="card chart-card">
+          <figcaption>
+            <h2>Weekly volume</h2>
+            <span class="muted">kg lifted per week, last 12 weeks</span>
+            <button class="ghost table-toggle" type="button" data-target="volume">Show table</button>
+          </figcaption>
+          <div class="chart-box"><canvas id="volume-chart" aria-label="Weekly volume bar chart" role="img"></canvas></div>
+          <div class="table-view" id="volume-table" hidden></div>
+        </figure>
+
+        <figure class="card chart-card">
+          <figcaption>
+            <h2>Workouts per week</h2>
+            <span class="muted">last 12 weeks</span>
+            <button class="ghost table-toggle" type="button" data-target="sessions">Show table</button>
+          </figcaption>
+          <div class="chart-box"><canvas id="sessions-chart" aria-label="Workouts per week bar chart" role="img"></canvas></div>
+          <div class="table-view" id="sessions-table" hidden></div>
+        </figure>
+      </section>
+
+      <section class="card chart-card" aria-labelledby="progress-title">
+        <div class="section-head">
+          <h2 id="progress-title">Exercise progress</h2>
+          <label class="inline">Exercise <select id="exercise-select"></select></label>
+          <button class="ghost table-toggle" type="button" data-target="progress">Show table</button>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="swatch swatch-1"></i>Top set</span>
+          <span><i class="swatch swatch-2"></i>Estimated 1RM</span>
+        </div>
+        <div class="chart-box tall"><canvas id="progress-chart" aria-label="Top set and estimated one-rep max per session" role="img"></canvas></div>
+        <div class="table-view" id="progress-table" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="records-title">
+        <h2 id="records-title">Personal records</h2>
+        <div id="records-table"></div>
+      </section>
+
+      <section class="card" aria-labelledby="recent-title">
+        <h2 id="recent-title">Recent workouts</h2>
+        <div id="recent-list" class="stack"></div>
+        <button id="load-more" class="ghost" type="button" hidden>Load older workouts</button>
+      </section>
+    </main>
+  </div>
+
+</div>
 </body>
 </html>

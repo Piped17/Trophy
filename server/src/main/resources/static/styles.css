@@ -1,0 +1,120 @@
+/* Roles, not raw hex: light and dark values swap here only. Series slots 1-2 of the reference palette. */
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --gridline: #e7e7e7;
+  --baseline: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --accent: #7a5300;
+  --error: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --gridline: #303030;
+    --baseline: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --accent: #e9b949;
+    --error: #f2b8b5;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+.viz-root {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 1.4rem; margin: 0; color: var(--accent); }
+h2 { font-size: 1rem; margin: 0; }
+.card > h2 { margin-bottom: 12px; }
+.muted { color: var(--text-secondary); }
+.error { color: var(--error); margin: 0; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--surface-1);
+  cursor: pointer;
+}
+button.ghost { background: transparent; color: var(--accent); border-color: var(--border); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+input, select {
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--baseline);
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+label { display: flex; flex-direction: column; gap: 4px; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; }
+
+.login { max-width: 380px; margin: 12vh auto; padding: 0 16px; }
+.login h1 { font-size: 2rem; }
+
+.topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 24px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+}
+.topbar #sign-out { margin-left: auto; }
+
+.dashboard { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.tile {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; display: flex; flex-direction: column; gap: 4px;
+}
+.tile-label { color: var(--text-secondary); font-size: 0.85rem; }
+.tile-value { font-size: 1.8rem; font-weight: 600; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.chart-card figcaption, .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+.table-toggle { margin-left: auto; padding: 4px 10px; font-size: 0.85rem; }
+/* The box includes room for the x-axis labels. */
+.chart-box { position: relative; height: 240px; }
+.chart-box.tall { height: 300px; }
+
+.legend { display: flex; gap: 16px; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; }
+.swatch { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.swatch-1 { background: var(--series-1); }
+.swatch-2 { background: var(--series-2); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th { text-align: left; color: var(--text-secondary); font-weight: 500; border-bottom: 1px solid var(--baseline); padding: 6px 8px; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--gridline); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-view { margin-top: 12px; max-height: 320px; overflow: auto; }
+
+details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+summary { cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+summary .muted { font-size: 0.9rem; }
+details ul { margin: 8px 0 0; padding-left: 18px; }
