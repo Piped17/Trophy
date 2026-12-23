@@ -22,3 +22,9 @@ Kotlin models/PR math (`shared/`). One Gradle build; JDK 17+ toolchain.
 - Wire DTOs and record (PR/e1RM) math live in `shared/` only. Don't duplicate them.
 - Server schema changes go in a new Flyway migration in `server/src/main/resources/db/migration`.
 - Room schema changes bump the DB version and add a migration; schemas are exported to `app/schemas`.
+
+## Branches
+- `main` is production: only release merges from `dev` land there, done by a human. Never push or commit to it.
+- `dev` is the integration branch. Branch every change off an up-to-date `dev` (`feat/…`, `fix/…`, `docs/…`, …)
+  and open the PR against `dev` (`gh pr create --base dev`).
+- A release is a PR from `dev` into `main`, merged by a human.
